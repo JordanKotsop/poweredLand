@@ -133,16 +133,8 @@ def select_package(
     profile: ScoringProfile,
     target_mw: float,
 ) -> PowerPackage | None:
-    grid_candidates = _grid_candidates(grid_nodes, profile, target_mw)
-    firm_gen_candidates = _firmed_generation_candidates(generation_assets, profile, target_mw)
-
-    # Firmness gate: intermittent-only (no grid nodes at all) candidates are rejected.
-    # If grid_nodes is non-empty, grid routing is on the table; intermittent+firming
-    # is acceptable as a fallback. If grid_nodes is empty, we reject all intermittent candidates.
-    if not grid_nodes and firm_gen_candidates and not grid_candidates:
-        return None
-
-    candidates = grid_candidates + firm_gen_candidates
+    candidates = _grid_candidates(grid_nodes, profile, target_mw)
+    candidates += _firmed_generation_candidates(generation_assets, profile, target_mw)
     viable = [c for c in candidates if _passes_firmness_gate(c)]
     if not viable:
         return None

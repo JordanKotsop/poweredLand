@@ -1,3 +1,4 @@
+from dataclasses import replace
 from shapely.geometry import Point
 
 from app.core.engine.power_strategy import combine_confidence, select_package
@@ -5,6 +6,10 @@ from app.core.models import Confidence, GenerationAsset, GridNode, Sourced
 from app.packs.uk.scoring import uk_scoring_profile
 
 PROFILE = uk_scoring_profile()  # test fixture only — engine itself never imports packs
+NO_FIRMING = replace(
+    PROFILE,
+    power_routes={**PROFILE.power_routes, "bess_firming": {"viable": False, "firm": True}},
+)
 
 
 def node(headroom, conf=Confidence.MEDIUM, id_="n1"):
@@ -39,8 +44,18 @@ def test_grid_headroom_yields_firm_package():
     assert all(r.firm for r in pkg.routes)
 
 
-def test_intermittent_only_is_rejected():
-    assert select_package([], [wind(200.0)], PROFILE, target_mw=50.0) is None
+def test_intermittent_only_is_rejected_when_no_firming_route():
+    # Wind alone, with no viable firming route in the profile, never counts as firm.
+    assert select_package([], [wind(200.0)], NO_FIRMING, target_mw=50.0) is None
+
+
+def test_wind_plus_bess_is_firm_even_with_no_grid_nodes():
+    # Firming comes from the profile's BESS route; it does not depend on grid nodes.
+    pkg = select_package([], [wind(200.0)], PROFILE, target_mw=50.0)
+    assert pkg is not None
+    kinds = {r.kind for r in pkg.routes}
+    assert kinds == {"ppa_private_wire", "bess_firming"}
+    assert pkg.secured_firm_mw.value == 50.0
 
 
 def test_wind_plus_bess_firming_counts_as_firm():
