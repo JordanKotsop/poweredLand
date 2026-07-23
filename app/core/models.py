@@ -32,7 +32,7 @@ class Sourced(Generic[T]):
     """A value that always carries where it came from and how much to trust it."""
 
     value: T | None
-    source: str  # e.g. "HMLR INSPIRE 2026-06"
+    source: str  # e.g. "<dataset name> <vintage>", set by the pack
     confidence: Confidence
     unit: str | None = None
     as_of: date | None = None
@@ -98,7 +98,7 @@ class GenerationAsset:
     offtake_availability: Sourced[str]
     curtailment_signal: Sourced[str]
     connection_point: Sourced[str]
-    subsidy_regime: Sourced[str]  # "CfD" | "ROC" | "merchant"
+    subsidy_regime: Sourced[str]  # pack-defined vocabulary, e.g. national subsidy scheme or "merchant"
 
 
 @dataclass
