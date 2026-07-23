@@ -50,6 +50,13 @@ def test_hallucinated_members_dropped():
     assert all("MADE UP LTD" not in g.members for g in groups)
 
 
+def test_unhashable_member_entries_are_dropped_not_crashing():
+    reply = json.dumps({"groups": [{"group_name": "X", "members": ["X LTD", ["nested"]],
+                                    "confidence": "high", "rationale": "r"}]})
+    groups = fake(reply).resolve(["X LTD"])
+    assert any("X LTD" in g.members for g in groups)
+
+
 def test_garbage_reply_raises():
     with pytest.raises(ResolutionError):
         fake("I think they are related companies.").resolve(["X LTD"])

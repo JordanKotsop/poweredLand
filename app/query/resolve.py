@@ -135,9 +135,13 @@ class EntityResolver:
                 raise ResolutionError(f"unknown confidence value: {confidence_raw!r}") from exc
 
             # Hallucinated members (not in the caller-supplied names, case-exact) are
-            # dropped rather than trusted. If nothing real survives, drop the group too
-            # -- a group of zero real names carries no information.
-            valid_members = tuple(m for m in members_raw if m in input_names)
+            # dropped rather than trusted, as are non-string entries (e.g. a nested
+            # list/dict), which would otherwise raise `TypeError: unhashable type`
+            # from the `in input_names` check. If nothing real survives, drop the
+            # group too -- a group of zero real names carries no information.
+            valid_members = tuple(
+                m for m in members_raw if isinstance(m, str) and m in input_names
+            )
             if not valid_members:
                 continue
 
