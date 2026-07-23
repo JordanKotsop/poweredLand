@@ -1,10 +1,15 @@
 from datetime import date
 
 import pytest
+from shapely.geometry import Point
 from sqlalchemy import text
 
+from app.core import registry
+from app.core.models import Confidence
 from app.packs.uk.ingest.ccod import OwnershipRecord
 from app.packs.uk.ingest import load_ownership, load_parcel_titles
+from app.packs.uk.ingest.load_land import load_records as load_parcel_records
+from tests.packs.test_uk_land_db import rec
 
 
 def orec(id_, title, name, dataset="ccod"):
@@ -67,3 +72,39 @@ def test_load_parcel_titles_rows_land_and_are_idempotent(clean):
     with clean.connect() as conn:
         count = conn.execute(text("SELECT count(*) FROM parcel_titles")).scalar()
     assert count == 2
+
+
+@pytest.mark.db
+def test_pack_ownership_joins_mapping_to_ownership_records(clean):
+    load_parcel_records(clean, [rec("OWN-1", 310_000, 710_000)])
+    load_ownership.load_records(clean, [
+        orec("ccod:T1:1", "T1", "ALPHA LTD"),
+        orec("ccod:T1:2", "T1", "BETA LLP"),
+        orec("ccod:T2:1", "T2", "GAMMA PLC"),
+    ])
+    load_parcel_titles.load_rows(
+        clean,
+        [
+            {"inspire_id": "OWN-1", "title_number": "T1"},
+            {"inspire_id": "OWN-1", "title_number": "T2"},
+        ],
+        "manual-mapping", date(2026, 7, 1),
+    )
+    pack = registry.load("UK")
+    parcel = pack.land(Point(310_000, 710_000))[0]
+    owners = pack.ownership(parcel)
+
+    assert len(owners) == 3
+    assert {o.name.value for o in owners} == {"ALPHA LTD", "BETA LLP", "GAMMA PLC"}
+    for o in owners:
+        assert o.name.confidence is Confidence.MEDIUM
+        assert o.resolved_group.is_absent
+        assert o.contactability.is_absent
+
+
+@pytest.mark.db
+def test_pack_ownership_returns_empty_for_unmapped_parcel(clean):
+    load_parcel_records(clean, [rec("OWN-2", 310_200, 710_200)])
+    pack = registry.load("UK")
+    parcel = pack.land(Point(310_200, 710_200))[0]
+    assert pack.ownership(parcel) == []

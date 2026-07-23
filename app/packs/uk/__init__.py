@@ -17,6 +17,7 @@ from app.db.session import get_engine
 from app.packs.uk.capability import uk_capability
 from app.packs.uk.grid import nearby_nodes
 from app.packs.uk.land import parcels_at
+from app.packs.uk.ownership import owners_for
 from app.packs.uk.queue import entries_for_node
 from app.packs.uk.scoring import uk_scoring_profile
 
@@ -32,7 +33,7 @@ class UKPack:
         return parcels_at(get_engine(), point)
 
     def ownership(self, parcel: Parcel) -> list[Owner]:
-        return []
+        return owners_for(get_engine(), parcel)
 
     def grid(
         self, point: Point, radius_m: float = 20_000.0, limit: int = 5

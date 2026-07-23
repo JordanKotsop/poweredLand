@@ -16,8 +16,10 @@ def uk_capability() -> CapabilityRegistry:
                 "Scotland Cadastral Parcels (Scotland)",
             ),
             "ownership": LayerCapability(
-                available=False, confidence=Confidence.ABSENT,
-                cost="CCOD ~GBP20k/yr; ~GBP3/title", notes="Phase 2: CCOD/OCOD + per-title",
+                available=True, confidence=Confidence.LOW,
+                cost="CCOD/OCOD registration-gated; per-title lookups ~GBP3",
+                notes="records ingested by title; parcel→title mapping sparse until "
+                "licensed data — expect [] for unmapped parcels",
             ),
             "grid": LayerCapability(
                 available=True, confidence=Confidence.MEDIUM,
