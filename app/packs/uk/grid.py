@@ -10,7 +10,8 @@ _QUERY = text(
     """
     SELECT id, name, operator,
            ST_X(geom) AS easting, ST_Y(geom) AS northing,
-           voltage_kv, firm_headroom_mw, headroom_confidence, source, as_of,
+           voltage_kv, firm_headroom_mw, headroom_confidence, headroom_unit,
+           source, as_of,
            ST_Distance(geom, ST_SetSRID(ST_MakePoint(:x, :y), 27700)) AS dist_m
     FROM grid_nodes
     WHERE ST_DWithin(geom, ST_SetSRID(ST_MakePoint(:x, :y), 27700), :radius)
@@ -36,7 +37,7 @@ def nearby_nodes(
             headroom = Sourced(
                 value=row["firm_headroom_mw"], source=row["source"],
                 confidence=Confidence(row["headroom_confidence"]),
-                unit="MW", as_of=row["as_of"],
+                unit=row["headroom_unit"], as_of=row["as_of"],
             )
         voltage = (
             Sourced.absent(row["source"])

@@ -22,6 +22,7 @@ def seeded(db_engine):
             id="ssen:aberdeen-test", name="Aberdeen Test GSP", operator="SSEN",
             easting=393_000, northing=805_000, voltage_kv=132.0,
             firm_headroom_mw=80.0, headroom_confidence=Confidence.MEDIUM,
+            headroom_unit="MW",
             source="ssen-ecr-test", as_of=date(2026, 7, 1),
         ),
     ])

@@ -1,4 +1,5 @@
 import csv
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -69,6 +70,17 @@ def test_ids_are_operator_prefixed_and_unique_per_operator():
     assert result.records[0].id.startswith("ssen:")
 
 
+def test_headroom_unit_defaults_to_mw_when_column_map_omits_it():
+    result = parse_grid_rows([synth_row()], SYNTH_MAP, "SSEN", "test", None)
+    assert result.records[0].headroom_unit == "MW"
+
+
+def test_headroom_unit_carries_column_map_override():
+    mvamap = replace(SYNTH_MAP, headroom_unit="MVA")
+    result = parse_grid_rows([synth_row()], mvamap, "SSEN", "test", None)
+    assert result.records[0].headroom_unit == "MVA"
+
+
 def _parse_fixture(name, cmap, operator, ref):
     with (FIXTURES / name).open() as f:
         rows = list(csv.DictReader(f))
@@ -79,6 +91,9 @@ def test_ssen_fixture_parses_with_pinned_columns():
     result = _parse_fixture("ssen_grid_sample.csv", SSEN_COLUMNS, "SSEN", sources.SSEN_GRID)
     assert len(result.records) >= 1
     assert all(r.easting and r.northing for r in result.records)
+    # SSEN's demand headroom column is MVA, not MW -- must be carried through
+    # honestly rather than mislabeled as MW.
+    assert all(r.headroom_unit == "MVA" for r in result.records)
 
 
 def test_spen_fixture_parses_with_pinned_columns():

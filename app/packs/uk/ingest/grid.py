@@ -28,6 +28,10 @@ class ColumnMap:
     lon: str | None = None
     easting: str | None = None
     northing: str | None = None
+    # Unit the headroom_mw column is actually denominated in. Most DNOs
+    # publish MW; SSEN's demand headroom column is MVA (see SSEN_COLUMNS
+    # below) -- carry the real unit through rather than mislabeling it.
+    headroom_unit: str = "MW"
 
 
 @dataclass(frozen=True)
@@ -40,6 +44,7 @@ class GridNodeRecord:
     voltage_kv: float | None
     firm_headroom_mw: float | None
     headroom_confidence: Confidence
+    headroom_unit: str
     source: str
     as_of: date | None
 
@@ -111,6 +116,7 @@ def parse_grid_rows(
                 # Demand headroom is patchy across DNOs (spec §8.1): MEDIUM when
                 # present, ABSENT when blank — never zero.
                 headroom_confidence=Confidence.MEDIUM if headroom is not None else Confidence.ABSENT,
+                headroom_unit=cmap.headroom_unit,
                 source=source,
                 as_of=as_of,
             )
@@ -123,9 +129,10 @@ def parse_grid_rows(
 # unique across the fixture; 'Substation' is the human-readable name.
 # 'Estimated Demand Headroom (MVA)' is the demand-side headroom column (there
 # is a separate 'Estimated Generation Headroom (MW)' column we deliberately do
-# not use -- a data centre is load, not generation). headroom column is MVA;
-# recorded as MW-equivalent, flagged for owner calibration -- no power-factor
-# conversion is applied here.
+# not use -- a data centre is load, not generation). The headroom column is
+# MVA, not MW -- headroom_unit="MVA" carries that through the record instead
+# of mislabeling it. MVA is treated as an MW upper bound; no power-factor
+# conversion is applied here (owner-calibration item).
 SSEN_COLUMNS = ColumnMap(
     id="AssetID",
     name="Substation",
@@ -133,6 +140,7 @@ SSEN_COLUMNS = ColumnMap(
     headroom_mw="Estimated Demand Headroom (MVA)",
     lat="Location Latitude",
     lon="Location Longitude",
+    headroom_unit="MVA",
 )
 
 # Pinned against tests/fixtures/uk/spen_grid_sample.csv header row (Task 6).

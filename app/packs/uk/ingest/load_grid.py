@@ -20,17 +20,19 @@ _UPSERT = text(
     """
     INSERT INTO grid_nodes
         (id, name, operator, geom, voltage_kv, firm_headroom_mw,
-         headroom_confidence, source, as_of)
+         headroom_confidence, headroom_unit, source, as_of)
     VALUES
         (:id, :name, :operator,
          ST_SetSRID(ST_MakePoint(:easting, :northing), 27700),
-         :voltage_kv, :firm_headroom_mw, :headroom_confidence, :source, :as_of)
+         :voltage_kv, :firm_headroom_mw, :headroom_confidence, :headroom_unit,
+         :source, :as_of)
     ON CONFLICT (id) DO UPDATE SET
         name = EXCLUDED.name,
         geom = EXCLUDED.geom,
         voltage_kv = EXCLUDED.voltage_kv,
         firm_headroom_mw = EXCLUDED.firm_headroom_mw,
         headroom_confidence = EXCLUDED.headroom_confidence,
+        headroom_unit = EXCLUDED.headroom_unit,
         source = EXCLUDED.source,
         as_of = EXCLUDED.as_of,
         ingested_at = now()
@@ -48,6 +50,7 @@ def load_records(engine: Engine, records: list[GridNodeRecord]) -> int:
                     "easting": r.easting, "northing": r.northing,
                     "voltage_kv": r.voltage_kv, "firm_headroom_mw": r.firm_headroom_mw,
                     "headroom_confidence": r.headroom_confidence.value,
+                    "headroom_unit": r.headroom_unit,
                     "source": r.source, "as_of": r.as_of,
                 },
             )
