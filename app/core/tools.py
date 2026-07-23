@@ -44,6 +44,8 @@ def _package(pkg: PowerPackage | None) -> dict[str, Any] | None:
 
 def power_options(country: str, lat: float, lon: float, target_mw: float) -> dict[str, Any]:
     """Grid nodes near a point + the cheapest firm power package, with provenance."""
+    if target_mw <= 0:
+        raise ValueError("target_mw must be positive")
     pack = registry.load(country)
     point = lonlat_to_point(lon, lat, pack.meta.working_crs)
     nodes = pack.grid(point)
