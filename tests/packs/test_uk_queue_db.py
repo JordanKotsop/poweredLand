@@ -33,6 +33,7 @@ def test_queue_matches_node_by_normalised_site_name(db_engine):
     load_records(db_engine, [
         qrec("neso:a", "Testtown 275kV Substation"),
         qrec("neso:b", "Otherplace GSP"),
+        qrec("neso:c", ""),  # project name present, no site assigned yet
     ])
     pack = registry.load("UK")
     entries = pack.queue(node("TESTTOWN"))

@@ -12,8 +12,9 @@ _QUERY = text(
     SELECT id, project_name, connection_site, capacity_mw, status,
            offer_date, reform_status, source, as_of
     FROM connection_queue
-    WHERE connection_site_norm LIKE '%' || :name || '%'
-       OR :name LIKE '%' || connection_site_norm || '%'
+    WHERE connection_site_norm <> ''
+      AND (connection_site_norm LIKE '%' || :name || '%'
+       OR :name LIKE '%' || connection_site_norm || '%')
     """
 )
 
