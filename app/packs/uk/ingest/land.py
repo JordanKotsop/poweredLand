@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import date
 
 import geopandas as gpd
+import pandas as pd
 from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.validation import make_valid
@@ -61,7 +62,8 @@ def normalise_parcels(
     records: list[ParcelRecord] = []
     skipped = 0
     for _, row in gdf.iterrows():
-        raw_id = str(row.get(id_column) or "").strip()
+        raw = row.get(id_column)
+        raw_id = "" if raw is None or (isinstance(raw, float) and pd.isna(raw)) else str(raw).strip()
         geom = _to_multipolygon(row.geometry)
         if not raw_id or geom is None:
             skipped += 1

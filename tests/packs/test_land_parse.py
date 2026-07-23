@@ -56,6 +56,21 @@ def test_invalid_geometry_is_made_valid_not_dropped():
     assert result.records[0].geometry.is_valid
 
 
+def test_nan_id_is_skipped_not_stringified():
+    import numpy as np
+    gdf = synth_gdf([SQ, SQ], ids=[np.nan, "P1"])
+    result = normalise_parcels(gdf, "pid", REGION_SCOTLAND, "test", None)
+    assert result.skipped == 1
+    assert [r.inspire_id for r in result.records] == ["P1"]
+
+
+def test_numeric_zero_id_is_a_valid_id():
+    gdf = synth_gdf([SQ], ids=[0])
+    result = normalise_parcels(gdf, "pid", REGION_SCOTLAND, "test", None)
+    assert result.skipped == 0
+    assert result.records[0].inspire_id == "0"
+
+
 def test_ros_fixture_parses_with_pinned_id_column():
     gdf = gpd.read_file("tests/fixtures/uk/" + _ros_fixture_name())
     result = normalise_parcels(gdf, ROS_ID_COLUMN, REGION_SCOTLAND, "ros-fixture", None)
