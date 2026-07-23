@@ -16,6 +16,7 @@ from app.core.pack import PackMeta
 from app.db.session import get_engine
 from app.packs.uk.capability import uk_capability
 from app.packs.uk.grid import nearby_nodes
+from app.packs.uk.queue import entries_for_node
 from app.packs.uk.scoring import uk_scoring_profile
 
 
@@ -38,7 +39,7 @@ class UKPack:
         return nearby_nodes(get_engine(), point, radius_m=radius_m, limit=limit)
 
     def queue(self, node: GridNode) -> list[ConnectionQueueEntry]:
-        return []
+        return entries_for_node(get_engine(), node)
 
     def generation(self, point: Point, radius_m: float) -> list[GenerationAsset]:
         return []

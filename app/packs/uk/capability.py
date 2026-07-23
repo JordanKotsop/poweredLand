@@ -23,8 +23,9 @@ def uk_capability() -> CapabilityRegistry:
                 notes="SSEN/SPEN capacity data; demand headroom patchy — MEDIUM when present",
             ),
             "queue": LayerCapability(
-                available=False, confidence=Confidence.ABSENT,
-                licence="public", notes="Phase 1: NESO connection registers",
+                available=True, confidence=Confidence.MEDIUM,
+                cadence="per NESO publication", licence="public",
+                notes="NESO register; deterministic site-name match only until Phase 2 resolve",
             ),
             "generation": LayerCapability(
                 available=False, confidence=Confidence.ABSENT,
