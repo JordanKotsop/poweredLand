@@ -52,18 +52,34 @@ def load_records(engine: Engine, records: list[OwnershipRecord]) -> int:
     return len(records)
 
 
-# Only CCOD has a pinned column map + fixture (Task 2/5); OCOD shares the
+# Only CCOD has a pinned column map + fixture (Task 2/5). OCOD shares the
 # same proprietor-group shape plus a 'Country Incorporated (n)' column per
-# slot (see sources.OCOD_OWNERSHIP.notes) but has no fixture of its own yet.
+# slot (see sources.OCOD_OWNERSHIP.notes), but pinning CCOD_COLUMNS for it
+# would silently drop that column (OCOD's defining field) and produce
+# plausible-but-wrong records -- so "ocod" is kept in the CLI arg contract
+# but dispatches to NotImplementedError until a real OCOD fixture + column
+# map exist (see resolve_dataset() below).
 _DATASETS = {
     "ccod": (CCOD_COLUMNS, "ccod", sources.CCOD_OWNERSHIP),
-    "ocod": (CCOD_COLUMNS, "ocod", sources.OCOD_OWNERSHIP),
 }
+
+
+def resolve_dataset(dataset_key: str):
+    """Look up the (column map, dataset name, SourceRef) for a CLI dataset
+    key. Raises loudly for 'ocod' rather than falling back to CCOD's column
+    map, which would silently omit country_incorporated -- OCOD's defining
+    field -- and produce plausible-but-wrong ownership records."""
+    if dataset_key == "ocod":
+        raise NotImplementedError(
+            "OCOD column map not yet pinned — needs an OCOD fixture; "
+            "see sources.OCOD_OWNERSHIP.notes"
+        )
+    return _DATASETS[dataset_key]
 
 
 def main(argv: list[str]) -> int:
     dataset_key, path = argv[0].lower(), Path(argv[1])
-    cmap, dataset, ref = _DATASETS[dataset_key]
+    cmap, dataset, ref = resolve_dataset(dataset_key)
     with path.open(encoding="utf-8-sig") as f:
         result = parse_ccod_rows(csv.DictReader(f), cmap, dataset, ref.dataset, ref.retrieved)
     n = load_records(get_engine(), result.records)

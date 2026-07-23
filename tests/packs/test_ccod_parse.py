@@ -3,11 +3,14 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from app.packs.uk.ingest.ccod import (
     CCOD_COLUMNS,
     CcodColumnMap,
     parse_ccod_rows,
 )
+from app.packs.uk.ingest.load_ownership import resolve_dataset
 
 SYNTH_MAP = CcodColumnMap(
     title_number="title",
@@ -81,3 +84,8 @@ def test_ccod_fixture_parses_with_pinned_columns():
     assert len(result.records) >= 3
     by_title = Counter(r.title_number for r in result.records)
     assert any(count >= 2 for count in by_title.values())
+
+
+def test_ocod_cli_path_fails_loudly():
+    with pytest.raises(NotImplementedError):
+        resolve_dataset("ocod")

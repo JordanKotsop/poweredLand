@@ -38,6 +38,11 @@ _UPSERT = text(
 
 
 def load_rows(engine: Engine, rows: list[dict], source: str, as_of: date | None) -> int:
+    """Insert `rows` into `parcel_titles`. Returns the count of rows
+    *attempted* (non-blank inspire_id/title_number), not the count of rows
+    newly inserted -- duplicates hit ON CONFLICT DO NOTHING and still count
+    towards the return value, matching load_ownership.load_records'
+    "attempted" semantics."""
     n = 0
     with engine.begin() as conn:
         for row in rows:
