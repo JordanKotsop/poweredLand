@@ -99,6 +99,10 @@ NESO_QUEUE = SourceRef(
         "(MW)'; status -> 'Project Status' (+ 'Stage', 'Gate'); dates -> 'MW "
         "Effective From'. No coordinates -- Connection Site is a substation name "
         "string that must be geocoded/joined against a substation gazetteer "
-        "downstream."
+        "downstream. ENCODING: source and fixture are UTF-8 with a BOM "
+        "(EF BB BF) before 'Project Name', inherited as-is from NESO's CSV -- open "
+        "with encoding='utf-8-sig' (not plain 'utf-8'), otherwise csv.DictReader "
+        "will read the first column's key as '\\ufeffProject Name' and every "
+        "column-map lookup on the literal 'Project Name' key will silently fail."
     ),
 )
