@@ -126,3 +126,19 @@ class ConstraintOverlay:
     geometry: BaseGeometry | None
     source: str
     notes: str | None = None
+
+
+@dataclass(frozen=True)
+class PowerRoute:
+    kind: str  # "grid" | "gas" | "bess_firming" | "ppa_private_wire" | "smr" | ...
+    firm: bool
+    capacity_mw: Sourced[float]
+    est_cost: Sourced[float]
+    notes: str = ""
+
+
+@dataclass(frozen=True)
+class PowerPackage:
+    routes: tuple[PowerRoute, ...]
+    secured_firm_mw: Sourced[float]
+    est_total_cost: Sourced[float]
