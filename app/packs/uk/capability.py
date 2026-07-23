@@ -10,8 +10,10 @@ def uk_capability() -> CapabilityRegistry:
     return CapabilityRegistry(
         layers={
             "land": LayerCapability(
-                available=False, confidence=Confidence.ABSENT,
-                licence="OGL", notes="Phase 2: HMLR INSPIRE / Registers of Scotland",
+                available=True, confidence=Confidence.HIGH,
+                licence="OGL", cadence="monthly",
+                notes="HMLR INSPIRE Index Polygons (England & Wales) + Registers of "
+                "Scotland Cadastral Parcels (Scotland)",
             ),
             "ownership": LayerCapability(
                 available=False, confidence=Confidence.ABSENT,

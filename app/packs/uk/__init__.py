@@ -16,6 +16,7 @@ from app.core.pack import PackMeta
 from app.db.session import get_engine
 from app.packs.uk.capability import uk_capability
 from app.packs.uk.grid import nearby_nodes
+from app.packs.uk.land import parcels_at
 from app.packs.uk.queue import entries_for_node
 from app.packs.uk.scoring import uk_scoring_profile
 
@@ -28,7 +29,7 @@ class UKPack:
         self.scoring = uk_scoring_profile()
 
     def land(self, point: Point) -> list[Parcel]:
-        return []
+        return parcels_at(get_engine(), point)
 
     def ownership(self, parcel: Parcel) -> list[Owner]:
         return []
