@@ -18,8 +18,9 @@ def uk_capability() -> CapabilityRegistry:
                 cost="CCOD ~GBP20k/yr; ~GBP3/title", notes="Phase 2: CCOD/OCOD + per-title",
             ),
             "grid": LayerCapability(
-                available=False, confidence=Confidence.ABSENT,
-                licence="open", notes="Phase 1: SSEN/SPEN ECR + capacity data",
+                available=True, confidence=Confidence.MEDIUM,
+                cadence="monthly", licence="open",
+                notes="SSEN/SPEN capacity data; demand headroom patchy — MEDIUM when present",
             ),
             "queue": LayerCapability(
                 available=False, confidence=Confidence.ABSENT,

@@ -13,7 +13,9 @@ from app.core.models import (
     Parcel,
 )
 from app.core.pack import PackMeta
+from app.db.session import get_engine
 from app.packs.uk.capability import uk_capability
+from app.packs.uk.grid import nearby_nodes
 from app.packs.uk.scoring import uk_scoring_profile
 
 
@@ -30,8 +32,10 @@ class UKPack:
     def ownership(self, parcel: Parcel) -> list[Owner]:
         return []
 
-    def grid(self, point: Point) -> list[GridNode]:
-        return []
+    def grid(
+        self, point: Point, radius_m: float = 20_000.0, limit: int = 5
+    ) -> list[GridNode]:
+        return nearby_nodes(get_engine(), point, radius_m=radius_m, limit=limit)
 
     def queue(self, node: GridNode) -> list[ConnectionQueueEntry]:
         return []

@@ -23,7 +23,8 @@ def test_uk_skeleton_layers_return_empty_not_error():
     pack = registry.load("UK")
     p = Point(385000, 801000)  # arbitrary BNG point
     assert pack.land(p) == []
-    assert pack.grid(p) == []
+    # grid is no longer a skeleton layer (Task 9: queries a real DB) --
+    # its behavior is covered by tests/packs/test_uk_grid_db.py (@pytest.mark.db).
     assert pack.generation(p, radius_m=10_000) == []
     assert pack.fibre(p) == []
     assert pack.constraints(p) == []
