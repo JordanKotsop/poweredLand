@@ -11,3 +11,31 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: pytest -q
+
+  db-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: rtb
+          POSTGRES_PASSWORD: rtb
+          POSTGRES_DB: rtb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rtb -d rtb"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://rtb:rtb@localhost:5432/rtb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      # No alembic step here: tests/conftest.py's db_engine fixture creates
+      # rtb_test and runs `alembic upgrade head` against it itself.
+      - run: pytest -m db -v
