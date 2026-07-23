@@ -29,3 +29,8 @@ addopts = "-m 'not db'"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+
+[tool.ruff.lint.per-file-ignores]
+# alembic's revision template imports sqlalchemy as sa unconditionally;
+# most raw-SQL migrations (like ours) don't end up using it.
+"app/db/migrations/versions/*" = ["F401"]
