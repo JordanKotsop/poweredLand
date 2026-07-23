@@ -1,0 +1,50 @@
+"""UK country pack. First concrete implementation; Scotland first live region."""
+from __future__ import annotations
+
+from shapely.geometry import Point
+
+from app.core.models import (
+    ConnectionQueueEntry,
+    ConstraintOverlay,
+    FibreAsset,
+    GenerationAsset,
+    GridNode,
+    Owner,
+    Parcel,
+)
+from app.core.pack import PackMeta
+from app.packs.uk.capability import uk_capability
+from app.packs.uk.scoring import uk_scoring_profile
+
+
+class UKPack:
+    meta = PackMeta(code="UK", name="United Kingdom", working_crs="EPSG:27700", currency="GBP")
+
+    def __init__(self) -> None:
+        self.capability = uk_capability()
+        self.scoring = uk_scoring_profile()
+
+    def land(self, point: Point) -> list[Parcel]:
+        return []
+
+    def ownership(self, parcel: Parcel) -> list[Owner]:
+        return []
+
+    def grid(self, point: Point) -> list[GridNode]:
+        return []
+
+    def queue(self, node: GridNode) -> list[ConnectionQueueEntry]:
+        return []
+
+    def generation(self, point: Point, radius_m: float) -> list[GenerationAsset]:
+        return []
+
+    def fibre(self, point: Point) -> list[FibreAsset]:
+        return []
+
+    def constraints(self, point: Point) -> list[ConstraintOverlay]:
+        return []
+
+
+def get_pack() -> UKPack:
+    return UKPack()
