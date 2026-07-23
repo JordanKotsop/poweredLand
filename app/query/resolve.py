@@ -124,12 +124,14 @@ class EntityResolver:
             except KeyError as exc:
                 raise ResolutionError(f"group missing required field: {exc}") from exc
 
+            if not isinstance(group_name, str) or not isinstance(rationale, str):
+                raise ResolutionError("'group_name' and 'rationale' must be strings")
             if not isinstance(members_raw, list):
                 raise ResolutionError("'members' must be a list")
 
             try:
                 confidence = Confidence(confidence_raw)
-            except ValueError as exc:
+            except (ValueError, TypeError) as exc:
                 raise ResolutionError(f"unknown confidence value: {confidence_raw!r}") from exc
 
             # Hallucinated members (not in the caller-supplied names, case-exact) are
