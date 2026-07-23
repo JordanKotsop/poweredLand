@@ -2,7 +2,7 @@ from datetime import date
 
 import geopandas as gpd
 import pytest
-from shapely.geometry import MultiPolygon, Polygon
+from shapely.geometry import GeometryCollection, MultiPolygon, Point, Polygon
 
 from app.packs.uk.ingest.land import (
     HMLR_ID_COLUMN,
@@ -69,6 +69,23 @@ def test_numeric_zero_id_is_a_valid_id():
     result = normalise_parcels(gdf, "pid", REGION_SCOTLAND, "test", None)
     assert result.skipped == 0
     assert result.records[0].inspire_id == "0"
+
+
+def test_geometry_collection_salvages_polygons():
+    gc = GeometryCollection([SQ, Point(0, 0)])
+    result = normalise_parcels(synth_gdf([gc]), "pid", REGION_SCOTLAND, "test", None)
+    assert result.skipped == 0
+    assert len(result.records) == 1
+    rec = result.records[0]
+    assert isinstance(rec.geometry, MultiPolygon)
+    assert rec.area_m2 == pytest.approx(SQ.area)
+
+
+def test_unsalvageable_geometry_skipped_and_counted():
+    gdf = synth_gdf([Point(0, 0), SQ], ids=["P0", "P1"])
+    result = normalise_parcels(gdf, "pid", REGION_SCOTLAND, "test", None)
+    assert result.skipped == 1
+    assert [r.inspire_id for r in result.records] == ["P1"]
 
 
 def test_ros_fixture_parses_with_pinned_id_column():

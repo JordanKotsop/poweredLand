@@ -180,9 +180,9 @@ HMLR_LAND = SourceRef(
         "read by geopandas: CRS EPSG:27700 (British National Grid), all Polygon. Fixture "
         "tests/fixtures/uk/hmlr_parcels_sample.gml is the first 25 features, written back "
         "via pyogrio.write_dataframe(..., driver='GML') (same format as source, no fidelity "
-        "note needed here, unlike the RoS fixture). Each INSPIRE Index Polygon is a "
-        "freehold-or-leasehold registered title boundary, one row per registered title "
-        "extent -- not one row per legal owner (ownership comes from CCOD/OCOD, joined on "
+        "note needed here, unlike the RoS fixture). Per HMLR's dataset documentation, each "
+        "INSPIRE Index Polygon is a freehold registered title boundary, one row per "
+        "registered title extent -- not one row per legal owner (ownership comes from CCOD/OCOD, joined on "
         "title number, which the polygon attributes do NOT carry directly; a separate "
         "parcel_titles mapping table is required, per the Phase 2 plan's naming contract)."
     ),

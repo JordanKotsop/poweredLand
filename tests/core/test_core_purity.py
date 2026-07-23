@@ -8,7 +8,16 @@ from __future__ import annotations
 from pathlib import Path
 
 _CORE_ROOT = Path(__file__).resolve().parent.parent.parent / "app" / "core"
-_FORBIDDEN = ("from app.packs", "import app.packs", "from app import packs")
+_FORBIDDEN = (
+    "from app.packs",
+    "import app.packs",
+    "from app import packs",
+    "import anthropic",
+    "from anthropic",
+    "from app.query",
+    "import app.query",
+    "from app import query",
+)
 
 
 def test_core_never_statically_imports_packs():
