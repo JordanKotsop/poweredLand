@@ -2,22 +2,21 @@
 generation with full provenance, and the engine prefers the cheaper grid route
 while still surfacing the assets it excluded."""
 import csv
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
 import pytest
 from pyproj import Transformer
-from shapely.geometry import Point as ShapelyPoint
 from sqlalchemy import text
 
 from app.core.models import Confidence
 from app.core.tools import power_options
-from app.packs.uk import get_pack
-from app.packs.uk.generation import nearby_generation
 from app.packs.uk.ingest.grid import GridNodeRecord
 from app.packs.uk.ingest.load_generation import load_records as load_generation_records
 from app.packs.uk.ingest.load_grid import load_records as load_grid_records
 from app.packs.uk.ingest.repd import parse_repd_rows
+from app.packs.uk.scoring import uk_scoring_profile
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "uk" / "repd_sample.csv"
 _EASTING, _NORTHING = 311_998, 722_129
@@ -136,24 +135,15 @@ def test_generation_truncated_is_false_on_the_normal_fixture_path(seeded):
 
 
 @pytest.mark.db
-def test_generation_truncated_flips_when_the_cap_is_reached(seeded):
-    """Do not lower the profile's 500 cap to force this -- instead call the
-    query function directly with an explicit small limit (mirroring what
-    UKPack.generation does when a caller passes one) and check the count hits
-    it, then check the truncation boolean the way power_options computes it
-    (`len(generation) >= cap`) against that same small limit."""
-    small_limit = 2
-    query_point = ShapelyPoint(_EASTING, _NORTHING)
-    truncated_result = nearby_generation(
-        seeded, query_point, radius_m=20_000.0, limit=small_limit
-    )
-    assert len(truncated_result) == small_limit
-    # This is exactly the boolean power_options evaluates against the profile
-    # cap -- proven here against an explicit cap instead of the real 500.
-    assert len(truncated_result) >= small_limit
+def test_generation_truncated_flips_when_the_cap_is_reached(seeded, monkeypatch):
+    """Drives the real power_options expression, not a re-derivation of it.
+    Patching the profile factory (rather than lowering the shipped value) keeps
+    the production cap at 500 while proving the flag reacts to the cap actually
+    in force. A `>` instead of `>=`, a wrong key, or a hardcoded limit in
+    tools.py would all fail here."""
+    capped = replace(uk_scoring_profile(), search_limits={"generation": 2})
+    monkeypatch.setattr("app.packs.uk.uk_scoring_profile", lambda: capped)
 
-    # And confirm the pack-level entry point honours an explicit limit too,
-    # rather than only the query function underneath it.
-    pack = get_pack()
-    pack_result = pack.generation(query_point, radius_m=20_000.0, limit=small_limit)
-    assert len(pack_result) == small_limit
+    out = power_options("UK", lat=_LAT, lon=_LON, target_mw=8.0)
+    assert len(out["generation"]) == 2
+    assert out["generation_truncated"] is True
