@@ -420,7 +420,7 @@ git commit -m "fix: clear Phase 0-2 correctness carries; add Phase 3 profile key
 
 **Interfaces:**
 - Produces: `app.packs.uk.sources.REPD_GENERATION: SourceRef` — Task 4's loader reads `.dataset` and `.retrieved`.
-- Produces: `tests/fixtures/uk/repd_sample.csv` — 10 rows, cp1252, header byte-exact. Tasks 3, 4 and 6 all read it.
+- Produces: `tests/fixtures/uk/repd_sample.csv` — cp1252, header byte-exact. Tasks 3, 4 and 6 all read it. **Landed as 11 rows, not 10:** Step 6's contingency fired because the original Ref-ID set was entirely ASCII, which would have made the cp1252 regression test vacuous. Ref ID `14` (Chilton Energy Plant, operational biomass, carries a `0xA0` byte) was added. One row (`1613`) is skipped for missing coordinates, so the fixture yields **10 parsed records**.
 
 - [ ] **Step 1: Download the source extract to a scratch path**
 
@@ -789,7 +789,8 @@ def test_real_fixture_parses_with_expected_shape():
     result = parse_repd_rows(fixture_rows(), SRC, AS_OF)
     assert result.skipped == 1  # Ref ID 1613 has no coordinates
     by_id = {r.id: r for r in result.records}
-    assert len(by_id) == 9
+    # Fixture is 11 rows; 1613 is skipped for missing coordinates, leaving 10.
+    assert len(by_id) == 10
 
     lochelbank = by_id["repd:3581"]
     assert lochelbank.technology == "onshore_wind"
