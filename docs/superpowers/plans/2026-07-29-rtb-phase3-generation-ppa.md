@@ -2179,3 +2179,49 @@ Copy into the Phase 3b / Phase 4 plan:
   `grid.py`, `land.py` and `repd.py`); shared `tests/packs/_seeds.py` fixture helper;
   stored-tenure branch test when leasehold data lands; name-in-two-groups enforcement;
   `owners_for` batching; resolution persistence; DB test row leakage across files.
+
+### Added by the final whole-branch review (2026-07-29)
+
+The execution ledger lives under git-ignored `.superpowers/`, so everything the final
+review ruled "safe to carry" is recorded here instead — this section is the durable record.
+
+**Must be resolved before Phase 5** (alongside Phase 3b's own pre-Phase-5 gate):
+
+- **`secured_firm_mw` is derived from nameplate capacity.** A 9.6 MW wind farm currently
+  "secures" 8 MW firm. Intermittent nameplate is not firm capacity even with BESS attached;
+  the credit pack cannot rest on this figure.
+
+**Carry into Phase 3b / Phase 4:**
+
+- **Design-vs-code divergence on `INTERMITTENT_TECHNOLOGIES`** (`power_strategy.py:104-115`).
+  The code uses it as a second *exclusion* gate; design §5.4 says it should govern whether
+  BESS firming is *attached*. So a firm-but-eligible technology is silently dropped rather
+  than given a firm private-wire route. Unreachable with the shipped profile (the two sets
+  overlap completely), and the comment now describes actual behaviour. Resolve by either
+  implementing conditional firming with a synthetic-profile test, or amending the design.
+  Concrete trigger: adding `biomass_waste` to `eligible_technologies` (Binn Eco Park is a
+  real operational example) would silently return no route.
+- **`power_routes[*]["firm"]` is read nowhere**, and `gas`/`smr` are advertised as viable
+  but never enumerated by the engine — so a gas-bridgeable site gets `package=None` and is
+  then vetoed by the `no_firm_power_route` gate.
+- **Money carries no currency.** Every `est_cost`/`est_total_cost` has `unit=None`. Read the
+  currency from `profile.financing["currency"]` rather than hardcoding it in core.
+- **MVA is compared against MW** and relabelled MW (`power_strategy.py:64`). This is the
+  known SSEN power-factor owner decision; the phase's own e2e seeds `headroom_unit="MVA"`.
+- **`UKPack.grid` still has a hardcoded `limit=5` and no truncation signal** — the same
+  defect the owner ruled on for generation. Apply `search_limits["grid"]` plus a
+  `grid_truncated` flag for consistency.
+- **Two test nits introduced by the final fix wave** (both cosmetic, parked with rulings):
+  the two SQL-seeded rows in `tests/packs/test_uk_generation_db.py` sit at an exact
+  distance tie (both √2·1000 m) and `generation.py`'s `_QUERY` has no `ORDER BY` tiebreaker,
+  so `test_load_is_idempotent`'s id-order comparison relies on PostgreSQL sort stability —
+  add `, id` to the `ORDER BY` or offset one row; and
+  `test_deferred_fields_are_absent_with_explanatory_source` (`limit=1`) now reads a
+  synthetic row rather than real REPD data, though its assertions are on
+  unconditionally-ABSENT fields so it still holds.
+- **Minors:** `Sourced.confidence` serialised as `str` where it is an enum; the e2e fixture
+  has no teardown; `_num` mangles scientific notation (unreachable — REPD cells are plain
+  decimals); `_STATUS_UNMAPPED`'s remaining untested paths; the T4 idempotency test never
+  exercises `ON CONFLICT … UPDATE`; no test at the exact `ST_DWithin` radius boundary;
+  `sources.py` notes say "4.72MB" where the report says "~4.95MB" (MiB vs decimal MB, both
+  correct, unit unlabelled); design doc §3.2 lists key names superseded by the owner ruling.
