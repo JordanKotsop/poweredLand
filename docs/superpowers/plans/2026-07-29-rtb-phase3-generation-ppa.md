@@ -1115,11 +1115,14 @@ class GenerationAsset:
 - [ ] **Step 2: Keep the existing engine tests green**
 
 In `tests/engine/test_power_strategy.py`, update the `wind()` helper (lines 26-35) to
-supply the new field, and give it a `distance_m` parameter Task 5 will lean on:
+supply the new field, and give it the `distance_m` and `technology` parameters Task 5
+will lean on. **Leave the `technology` default as `"wind"`** — this task must not change
+engine behaviour, and `"wind"` is what core's `INTERMITTENT_TECHNOLOGIES` currently
+matches. Task 5 flips the default to `"onshore_wind"` at the same time it adds the
+eligibility gate:
 
 ```python
-def wind(mw, status="operational", id_="g1", distance_m=1_000.0,
-         technology="onshore_wind"):
+def wind(mw, status="operational", id_="g1", distance_m=1_000.0, technology="wind"):
     def s(v):
         return Sourced(v, "repd", Confidence.MEDIUM)
     return GenerationAsset(
@@ -1137,22 +1140,18 @@ def wind(mw, status="operational", id_="g1", distance_m=1_000.0,
     )
 ```
 
-Note the helper now uses `onshore_wind` (matching `TECHNOLOGY_MAP`) and ABSENT
-subsidy/offtake — the honest shape for a real REPD row.
+The ABSENT subsidy/offtake/curtailment values are the honest shape for a real REPD row.
+
+**Do not touch `app/core/engine/power_strategy.py` in this task.** The engine keeps its
+current `INTERMITTENT_TECHNOLOGIES = frozenset({"wind", "solar"})` until Task 5 adds the
+gates. Widening it here would make offshore wind a PPA candidate with no eligibility or
+distance gate in place yet — a real, if transient, regression.
 
 - [ ] **Step 3: Run the engine tests**
 
 Run: `pytest tests/engine/test_power_strategy.py -v`
-Expected: PASS. The engine's `INTERMITTENT_TECHNOLOGIES` is `{"wind", "solar"}`, so
-`technology="onshore_wind"` no longer matches and the PPA tests will FAIL. That is
-expected and correct — Task 5 fixes it. To keep this task green, temporarily widen the
-constant in `app/core/engine/power_strategy.py:22`:
-
-```python
-INTERMITTENT_TECHNOLOGIES = frozenset({"onshore_wind", "offshore_wind", "solar"})
-```
-
-Re-run: PASS.
+Expected: PASS, unchanged — the helper gained a field but the default technology and the
+engine are both untouched.
 
 - [ ] **Step 4: Generate and write the migration**
 
@@ -1725,8 +1724,12 @@ tests FAIL — the engine currently ignores distance entirely and keys candidacy
 
 - [ ] **Step 3: Implement the gate and cost term**
 
-In `app/core/engine/power_strategy.py`, restore the constant on line 22 to describe only
-intermittency, now covering both wind vocabularies:
+First flip the `wind()` helper's default in `tests/engine/test_power_strategy.py` from
+`technology="wind"` to `technology="onshore_wind"`, so the existing PPA tests exercise the
+real REPD vocabulary from here on.
+
+Then in `app/core/engine/power_strategy.py`, widen the constant on line 22 to describe only
+intermittency, covering both wind vocabularies:
 
 ```python
 # Which technologies cannot deliver firm power alone. This is physics and is
@@ -1852,6 +1855,11 @@ excludes offshore wind from private wire without wrongly calling it firm."
 **Interfaces:**
 - Consumes: `nearby_generation` (Task 4); `search_radii` (Task 1); the engine gate (Task 5).
 - Produces: `power_options(...)["generation"]` — a list of dicts with keys `id`, `technology`, `status`, `capacity_mw`, `distance_m`, `subsidy_regime`, `offtake_availability`, each `Sourced`-shaped via `_sourced`.
+
+**Execution order: do Steps 5 and 6 FIRST**, before Steps 1-4. The e2e test must be
+written and observed failing against the unwired pack before the wiring goes in;
+otherwise it is written to fit code that already exists. Steps are numbered by
+subject-matter grouping, not execution order — run them 5, 6, 1, 2, 3, 4, 7, 8, 9, 10.
 
 - [ ] **Step 1: Make `UKPack.generation` real and resolve the grid radius from the profile**
 
@@ -2059,11 +2067,14 @@ def test_ppa_package_is_selected_when_no_grid_route_exists(seeded):
     assert out["package"]["est_total_cost"]["value"] == pytest.approx(9_468_000.0, rel=0.01)
 ```
 
-- [ ] **Step 6: Run it to confirm it fails**
+- [ ] **Step 6: Run it to confirm it fails (before any wiring)**
 
 Run: `pytest tests/core/test_tools_generation_db.py -v -m db`
-Expected: FAIL on `KeyError: 'generation'` or `generation_capability`, until Steps 1–3
-are in place. If Steps 1–3 are already applied, expect PASS.
+Expected: FAIL with `KeyError: 'generation_capability'` — `power_options` does not yet
+emit either new key, and `UKPack.generation` still returns `[]`. If this passes, the
+wiring was applied out of order; reset it and re-run before continuing.
+
+Now do Steps 1-4.
 
 - [ ] **Step 7: Run the tests**
 
