@@ -57,7 +57,11 @@ def _generation_asset(a: GenerationAsset) -> dict[str, Any]:
 
 
 def power_options(country: str, lat: float, lon: float, target_mw: float) -> dict[str, Any]:
-    """Grid nodes near a point + the cheapest firm power package, with provenance."""
+    """Grid nodes and real REPD generation assets near a point, plus the
+    cheapest firm power package (grid, or PPA/private-wire + BESS firming),
+    all with provenance. `generation_truncated` signals when the generation
+    layer's result cap (`pack.scoring.search_limits["generation"]`) was
+    reached, so the caller knows the generation list may be incomplete."""
     if target_mw <= 0:
         raise ValueError("target_mw must be positive")
     pack = registry.load(country)

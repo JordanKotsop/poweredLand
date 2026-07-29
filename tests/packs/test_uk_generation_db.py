@@ -19,6 +19,36 @@ FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "uk" / "repd_sample
 POINT = Point(311_998, 722_129)
 
 
+_SEED_EXTRA = text(
+    """
+    INSERT INTO generation_assets
+        (id, site_name, operator, geom, technology, technology_raw,
+         status, status_raw, capacity_mw, capacity_confidence,
+         subsidy_regime, subsidy_confidence, source, as_of)
+    VALUES
+        -- I1: blank capacity near the Perth point, inside every db test's
+        -- search radius -- unlike repd:6848 (Shetland), this exercises the
+        -- query-layer ABSENT branch, not just the parse-layer one.
+        ('test:blank-capacity', 'Test Blank Capacity Site', NULL,
+         ST_SetSRID(ST_MakePoint(312998, 723129), 27700),
+         'bess', 'Battery', 'operational', 'Operational',
+         NULL, 'absent', NULL, 'absent', 'test-direct-insert', NULL),
+        -- I1: unmapped technology near the Perth point, inside every db
+        -- test's search radius -- unlike repd:15205 (Sussex).
+        ('test:unknown-technology', 'Test Unknown Technology Site', NULL,
+         ST_SetSRID(ST_MakePoint(310998, 721129), 27700),
+         NULL, 'Unknown', 'operational', 'Operational',
+         5.0, 'medium', NULL, 'absent', 'test-direct-insert', NULL),
+        -- m1: unmapped status must round-trip as ABSENT, not a
+        -- confident 'unknown_status' value.
+        ('test:unmapped-status', 'Test Unmapped Status Site', NULL,
+         ST_SetSRID(ST_MakePoint(313998, 721629), 27700),
+         'bess', 'Battery', 'unknown_status', 'Some Future Status',
+         5.0, 'medium', NULL, 'absent', 'test-direct-insert', NULL)
+    """
+)
+
+
 @pytest.fixture
 def seeded(db_engine):
     with db_engine.begin() as conn:
@@ -26,6 +56,8 @@ def seeded(db_engine):
     with FIXTURE.open(encoding="cp1252", newline="") as f:
         result = parse_repd_rows(csv.DictReader(f), "REPD Q1 2026", date(2026, 5, 6))
     load_records(db_engine, result.records)
+    with db_engine.begin() as conn:
+        conn.execute(_SEED_EXTRA)
     return db_engine
 
 
@@ -117,3 +149,35 @@ def test_load_is_idempotent(seeded):
 @pytest.mark.db
 def test_point_far_from_all_assets_returns_empty(seeded):
     assert nearby_generation(seeded, Point(100_000, 100_000), 20_000.0, 10) == []
+
+
+@pytest.mark.db
+def test_blank_capacity_round_trips_as_absent_not_zero(seeded):
+    """I1: the query-layer ABSENT branch for capacity, seeded near enough to
+    the Perth point to actually flow through a consumer's search radius --
+    unlike repd:6848, which the parse-layer test already covers but which
+    lives in Shetland, outside every db test's radius."""
+    assets = {a.id: a for a in nearby_generation(seeded, POINT, 20_000.0, 10)}
+    asset = assets["test:blank-capacity"]
+    assert asset.capacity_mw.is_absent
+    assert asset.capacity_mw.value is None
+
+
+@pytest.mark.db
+def test_unmapped_technology_round_trips_as_absent_not_a_guess(seeded):
+    """I1: the query-layer ABSENT branch for technology -- unlike repd:15205
+    (Sussex, outside every db test's radius)."""
+    assets = {a.id: a for a in nearby_generation(seeded, POINT, 20_000.0, 10)}
+    asset = assets["test:unknown-technology"]
+    assert asset.technology.is_absent
+    assert asset.technology.value is None
+
+
+@pytest.mark.db
+def test_unmapped_status_round_trips_as_absent_not_a_confident_value(seeded):
+    """m1: an unmapped 'Development Status' must surface as ABSENT, not as a
+    HIGH-confidence pass-through of the STATUS_UNMAPPED sentinel."""
+    assets = {a.id: a for a in nearby_generation(seeded, POINT, 20_000.0, 10)}
+    asset = assets["test:unmapped-status"]
+    assert asset.status.is_absent
+    assert asset.status.value is None

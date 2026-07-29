@@ -36,9 +36,11 @@ def uk_capability() -> CapabilityRegistry:
             "generation": LayerCapability(
                 available=True, confidence=Confidence.MEDIUM,
                 cadence="quarterly", licence="OGL v3.0",
-                notes="DESNZ REPD (all UK renewable/CHP projects >150kW). Capacity, "
-                "technology, status and location are well populated (>99% on "
-                "operational wind/solar). Subsidy regime is present for only ~9% of "
+                notes="DESNZ REPD (all UK renewable/CHP projects >150kW). Location "
+                "(coordinates) is >99% populated on operational wind/solar (27 rows "
+                "UK-wide skipped for missing location); capacity, technology and "
+                "status fill rates are not separately measured. Subsidy regime is "
+                "present for only ~9% of "
                 "operational wind/solar rows, so subsidy_regime and the "
                 "offtake_availability derived from it are ABSENT for most assets and "
                 "must never gate a power route; subsidy truth needs the Ofgem/LCCC "

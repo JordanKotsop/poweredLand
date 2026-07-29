@@ -64,6 +64,14 @@ def test_wind_plus_bess_is_firm_even_with_no_grid_nodes():
     kinds = {r.kind for r in pkg.routes}
     assert kinds == {"ppa_private_wire", "bess_firming"}
     assert pkg.secured_firm_mw.value == 50.0
+    # I2: the BESS assumption must knock confidence down to LOW and disclose
+    # itself in the source string -- a firmed-generation package must never
+    # silently report the wind farm's own (higher) capacity confidence.
+    assert pkg.secured_firm_mw.confidence is Confidence.LOW
+    assert "bess_firming" in pkg.secured_firm_mw.source
+    # The route economics are an indicative, owner-uncalibrated default -- must
+    # never be presented as HIGH confidence.
+    assert pkg.est_total_cost.confidence is Confidence.LOW
 
 
 def test_wind_plus_bess_firming_counts_as_firm():

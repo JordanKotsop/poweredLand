@@ -71,6 +71,9 @@ def test_power_options_surfaces_real_generation_with_provenance(seeded):
     assert loch["curtailment_signal"]["confidence"] == "absent"
     # REPD carries no connection-point field at all -> ABSENT by design.
     assert loch["connection_point"]["confidence"] == "absent"
+    # T6: source/as_of must survive to the output dict, not just internally.
+    assert loch["capacity_mw"]["source"] == "REPD Q1 2026"
+    assert loch["capacity_mw"]["as_of"] == "2011-06-06"
 
 
 @pytest.mark.db
@@ -122,8 +125,20 @@ def test_ppa_package_is_selected_when_no_grid_route_exists(seeded):
     ppa = next(r for r in out["package"]["routes"] if r["kind"] == "ppa_private_wire")
     assert "repd:3581" in ppa["notes"]
     assert "km run" in ppa["notes"]
-    # 8*350k + 8.67km*400k + 8*400k
-    assert out["package"]["est_total_cost"]["value"] == pytest.approx(9_468_000.0, rel=0.01)
+    # I2: the PPA path's provenance must be pinned exactly like the grid path's
+    # (test_grid_headroom_yields_firm_package asserts the equivalent MEDIUM +
+    # "ecr" in source) -- a firmed-generation package must disclose that its
+    # confidence was knocked down and its source augmented by the BESS
+    # assumption, and its cost must never be presented as anything but LOW.
+    assert out["package"]["secured_firm_mw"]["confidence"] == "low"
+    assert "bess_firming" in out["package"]["secured_firm_mw"]["source"]
+    assert out["package"]["est_total_cost"]["confidence"] == "low"
+    # m4: exact expected value from the real PostGIS distance (8669.97509 m),
+    # tight enough to catch a real cost_per_km_wire error but immune to
+    # PostGIS float noise.
+    assert out["package"]["est_total_cost"]["value"] == pytest.approx(
+        9_467_990.03, rel=1e-6
+    )
 
 
 @pytest.mark.db
@@ -147,3 +162,47 @@ def test_generation_truncated_flips_when_the_cap_is_reached(seeded, monkeypatch)
     out = power_options("UK", lat=_LAT, lon=_LON, target_mw=8.0)
     assert len(out["generation"]) == 2
     assert out["generation_truncated"] is True
+
+
+@pytest.mark.db
+def test_offshore_asset_in_radius_is_surfaced_but_never_forms_a_package_route(seeded):
+    """I4: the rewritten acceptance criterion says out-of-range AND offshore
+    assets are surfaced as context but excluded from the package. Out-of-range
+    is exercised by test_out_of_wire_range_asset_is_surfaced_but_excludes_the_package;
+    offshore was previously exercised only at unit level (the fixture's one
+    offshore row, Beatrice, sits 190km away and is asserted absent from
+    results entirely, never "surfaced-but-excluded"). This inserts an
+    offshore_wind asset 5km from the Perth point -- inside both the 20km
+    search radius and the 10km wire gate, and well above the 8MW target -- so
+    only the technology-eligibility gate can be responsible for excluding it.
+    Grid nodes are deleted so the exclusion can't be masked by grid winning on
+    cost."""
+    with seeded.begin() as conn:
+        conn.execute(text("DELETE FROM grid_nodes"))
+        conn.execute(
+            text(
+                """
+                INSERT INTO generation_assets
+                    (id, site_name, operator, geom, technology, technology_raw,
+                     status, status_raw, capacity_mw, capacity_confidence,
+                     subsidy_regime, subsidy_confidence, source, as_of)
+                VALUES
+                    ('test:offshore-near', 'Test Offshore Site', 'Test Operator',
+                     ST_SetSRID(ST_MakePoint(:x, :y), 27700),
+                     'offshore_wind', 'Wind Offshore', 'operational', 'Operational',
+                     50.0, 'medium', NULL, 'absent', 'test-direct-insert', NULL)
+                """
+            ),
+            {"x": _EASTING + 5_000, "y": _NORTHING},
+        )
+    out = power_options("UK", lat=_LAT, lon=_LON, target_mw=8.0)
+
+    by_id = {a["id"]: a for a in out["generation"]}
+    # Surfaced as context...
+    assert "test:offshore-near" in by_id
+    assert by_id["test:offshore-near"]["technology"]["value"] == "offshore_wind"
+    # ...but never selected: the onshore Lochelbank route still forms the
+    # package, and the offshore asset's id must appear in no route's notes.
+    assert out["package"] is not None
+    for route in out["package"]["routes"]:
+        assert "test:offshore-near" not in route["notes"]

@@ -101,8 +101,16 @@ def _firmed_generation_candidates(
         tech = a.technology.value
         if cap.is_absent or tech not in eligible:
             continue
-        # Intermittency decides whether firming is required; eligibility above
-        # already decided whether a private wire is possible at all.
+        # NOTE: this is currently a second exclusion gate, not a firming
+        # switch. Only an intermittent technology can host a private wire
+        # today, so a firm-but-eligible technology (e.g. biomass, gas) is
+        # silently dropped here rather than given an unfirmed firm route.
+        # The approved design instead wants INTERMITTENT_TECHNOLOGIES to
+        # govern whether bess_firming is *attached* (conditional firming),
+        # with a firm eligible technology getting its own firm route without
+        # BESS. Implementing that is deferred to Phase 3b/4; the shipped
+        # profile's eligible_technologies and INTERMITTENT_TECHNOLOGIES
+        # currently overlap completely, so the gap is config-only reachable.
         if tech not in INTERMITTENT_TECHNOLOGIES:
             continue
         if a.status.value != "operational" or cap.value < target_mw:

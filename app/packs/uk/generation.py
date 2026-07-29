@@ -11,6 +11,7 @@ from shapely.geometry import Point as ShapelyPoint
 from sqlalchemy import Engine, text
 
 from app.core.models import Confidence, GenerationAsset, Sourced
+from app.packs.uk.ingest.repd import STATUS_UNMAPPED
 
 # Subsidy regime -> how available the output is for a private PPA.
 #   cfd: output is sold at a strike price via the CfD counterparty, so it is
@@ -44,6 +45,16 @@ _QUERY = text(
     LIMIT :limit
     """
 )
+
+
+def _status(value: str, raw: str, source: str, as_of) -> Sourced[str]:
+    # An unmapped REPD status (STATUS_UNMAPPED sentinel) is ABSENT, not a
+    # confident value -- the same "never pass a raw fallback through as HIGH
+    # confidence" rule the technology field already follows. The raw value
+    # stays available in status_raw for debugging.
+    if value == STATUS_UNMAPPED:
+        return Sourced.absent(f"{source} (raw: {raw!r})")
+    return Sourced(value, source, Confidence.HIGH, as_of=as_of)
 
 
 def nearby_generation(
@@ -104,7 +115,7 @@ def nearby_generation(
                 geometry=ShapelyPoint(row["easting"], row["northing"]),
                 capacity_mw=capacity,
                 technology=technology,
-                status=Sourced(row["status"], source, Confidence.HIGH, as_of=as_of),
+                status=_status(row["status"], row["status_raw"], source, as_of),
                 offtake_availability=offtake,
                 curtailment_signal=Sourced.absent(_CURTAILMENT_ABSENT_SOURCE),
                 connection_point=Sourced.absent(_CONNECTION_POINT_ABSENT_SOURCE),

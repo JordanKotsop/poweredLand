@@ -19,6 +19,7 @@ def test_all_sources_pinned_with_provenance():
         sources.HMLR_LAND,
         sources.CCOD_OWNERSHIP,
         sources.OCOD_OWNERSHIP,
+        sources.REPD_GENERATION,
     ):
         assert ref.url.startswith("http")
         assert ref.retrieved is not None

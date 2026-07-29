@@ -88,6 +88,41 @@ def test_wind_onshore_and_offshore_are_distinct():
     assert TECHNOLOGY_MAP["Wind Offshore"] == "offshore_wind"
 
 
+def test_canonical_technology_values_are_pinned():
+    """I3: `test_every_mapped_technology_round_trips` iterates TECHNOLOGY_MAP
+    itself, so it cannot detect a wrong *value* -- only these literal pins can.
+    These five values specifically are joined on, by bare string, from
+    app/packs/uk/scoring.py::eligible_technologies and
+    app/core/engine/power_strategy.py::INTERMITTENT_TECHNOLOGIES. Renaming any
+    of them (e.g. "solar" -> "solar_pv") keeps every other test green while
+    silently removing that technology from PPA/private-wire eligibility."""
+    assert TECHNOLOGY_MAP["Wind Onshore"] == "onshore_wind"
+    assert TECHNOLOGY_MAP["Wind Offshore"] == "offshore_wind"
+    assert TECHNOLOGY_MAP["Solar Photovoltaics"] == "solar"
+    assert TECHNOLOGY_MAP["Battery"] == "bess"
+    assert TECHNOLOGY_MAP["Biomass (dedicated)"] == "biomass_waste"
+
+
+def test_eligible_technologies_are_a_known_subset_of_the_canonical_vocabulary():
+    """Cross-module consistency assertion: the profile's eligible_technologies
+    and core's INTERMITTENT_TECHNOLOGIES both join against TECHNOLOGY_MAP's
+    values by bare string. This test reads all three and would fail if any of
+    them drifted out of sync with the others."""
+    from app.core.engine.power_strategy import INTERMITTENT_TECHNOLOGIES
+    from app.packs.uk.scoring import uk_scoring_profile
+
+    eligible = set(
+        uk_scoring_profile().power_routes["ppa_private_wire"]["eligible_technologies"]
+    )
+    assert eligible <= set(TECHNOLOGY_MAP.values())
+    # A technology that is eligible for a private wire but not considered
+    # intermittent is currently dropped rather than given a firm route --
+    # see power_strategy.py's I5 comment. Not a bug this test guards against,
+    # but eligible-and-not-intermittent would be silently invisible, so pin
+    # that the shipped profile does not (yet) have one.
+    assert eligible <= INTERMITTENT_TECHNOLOGIES
+
+
 def test_every_status_value_maps():
     for raw, expected in STATUS_MAP.items():
         r = one(**{"Development Status (short)": raw})

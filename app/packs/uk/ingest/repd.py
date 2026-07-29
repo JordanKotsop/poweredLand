@@ -96,7 +96,7 @@ STATUS_MAP: dict[str, str] = {
     "No Application Required": "no_application_required",
 }
 
-_STATUS_UNMAPPED = "unknown_status"
+STATUS_UNMAPPED = "unknown_status"
 
 
 @dataclass(frozen=True)
@@ -203,7 +203,7 @@ def parse_repd_rows(
                 northing=northing,
                 technology=TECHNOLOGY_MAP.get(technology_raw),
                 technology_raw=technology_raw,
-                status=STATUS_MAP.get(status_raw, _STATUS_UNMAPPED),
+                status=STATUS_MAP.get(status_raw, STATUS_UNMAPPED),
                 status_raw=status_raw,
                 capacity_mw=capacity,
                 capacity_confidence=(
