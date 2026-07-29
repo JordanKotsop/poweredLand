@@ -77,6 +77,9 @@ class ScoringProfile:
     # Query radii per layer, in metres. Deliberately required (no default) so a
     # new pack cannot silently inherit another country's search distances.
     search_radii: dict[str, float]
+    # Per-layer result caps. Required (no default) for the same reason as
+    # search_radii: a new pack must not silently inherit another country's cap.
+    search_limits: dict[str, int]
 
 
 @runtime_checkable

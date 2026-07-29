@@ -52,6 +52,7 @@ def _generation_asset(a: GenerationAsset) -> dict[str, Any]:
         "subsidy_regime": _sourced(a.subsidy_regime),
         "offtake_availability": _sourced(a.offtake_availability),
         "curtailment_signal": _sourced(a.curtailment_signal),
+        "connection_point": _sourced(a.connection_point),
     }
 
 
@@ -81,6 +82,9 @@ def power_options(country: str, lat: float, lon: float, target_mw: float) -> dic
             for n in nodes
         ],
         "generation": [_generation_asset(a) for a in generation],
+        # Never let a cap truncate silently: if the layer returned exactly its cap,
+        # the caller must know the list may be incomplete.
+        "generation_truncated": len(generation) >= pack.scoring.search_limits["generation"],
         "package": _package(package),
     }
 

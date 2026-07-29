@@ -60,4 +60,12 @@ def uk_scoring_profile() -> ScoringProfile:
             "grid": 20_000.0,
             "generation": 20_000.0,
         },
+        search_limits={
+            # A guard against a pathological query, not a relevance filter. Measured
+            # on the Q1 2026 extract: median 33 assets inside the 10km wire gate,
+            # max 125; median 101 within the 20km search radius, max 272. 500 is
+            # therefore never reached in practice, and power_options surfaces
+            # generation_truncated if it ever is.
+            "generation": 500,
+        },
     )

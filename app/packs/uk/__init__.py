@@ -51,8 +51,10 @@ class UKPack:
         return entries_for_node(get_engine(), node)
 
     def generation(
-        self, point: Point, radius_m: float, limit: int = 10
+        self, point: Point, radius_m: float, limit: int | None = None
     ) -> list[GenerationAsset]:
+        if limit is None:
+            limit = self.scoring.search_limits["generation"]
         return nearby_generation(get_engine(), point, radius_m=radius_m, limit=limit)
 
     def fibre(self, point: Point) -> list[FibreAsset]:
