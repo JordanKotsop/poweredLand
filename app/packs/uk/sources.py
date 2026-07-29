@@ -254,3 +254,57 @@ OCOD_OWNERSHIP = SourceRef(
         "CCOD_OWNERSHIP.notes)."
     ),
 )
+
+REPD_GENERATION = SourceRef(
+    key="repd_generation",
+    dataset="Renewable Energy Planning Database (REPD) -- Q1 2026 extract "
+    "(published 2026-05-06)",
+    url=(
+        "https://assets.publishing.service.gov.uk/media/69fc56908cc72d2f863ea58d/"
+        "REPD_publication_Q1_2026.csv"
+    ),
+    licence="Open Government Licence v3.0 (DESNZ)",
+    retrieved=date(2026, 7, 29),
+    notes=(
+        "DESNZ planning tracker for all UK renewable electricity and CHP projects "
+        "above 150kW (threshold lowered from 1MW in 2021). Landing page for "
+        "re-resolution: https://www.gov.uk/government/publications/"
+        "renewable-energy-planning-database-monthly-extract -- note the slug still "
+        "says 'monthly' although the dataset is published QUARTERLY (a "
+        "'-quarterly-extract' page also exists); check both if the asset URL 404s. "
+        "Verified 2026-07-29: 14,316 rows, 53 columns, 4.72MB. "
+        "ENCODING: cp1252, NOT UTF-8 -- decoding as 'utf-8'/'utf-8-sig' hard-fails "
+        "on byte 0xa0 at position 5457. Open with encoding='cp1252'. "
+        "COORDINATES: 'X-coordinate'/'Y-coordinate' are OSGB eastings/northings, "
+        "i.e. EPSG:27700 already -- the pack working CRS, so no reprojection is "
+        "needed (unlike SSEN's lat/lon). 99.9% populated on operational wind/solar; "
+        "27 rows UK-wide have none and must be skipped, never defaulted to 0,0. "
+        "IDs: 'Ref ID' is unique and non-blank across all 14,316 rows -- safe as a "
+        "primary key. 'Record Last Updated (dd/mm/yyyy)' is 100% populated and "
+        "parseable, spanning 2001-05-05..2026-04-24, so it carries real per-row "
+        "as_of freshness rather than a single dataset vintage. "
+        "VOCABULARY: 25 distinct 'Technology Type' values including a literal "
+        "'Unknown' (must map to ABSENT, never guessed) and 15 distinct "
+        "'Development Status (short)' values. "
+        "SUBSIDY SPARSITY -- the reason offtake availability must never gate a "
+        "power route: on operational wind+solar (n=2219) the four subsidy columns "
+        "are populated at 6.1% (RO Banding), 2.9% (FiT Tariff), 2.6% (CfD "
+        "Allocation Round) and 2.6% (CfD Capacity); only 8.7% have ANY of them, so "
+        "91.3% are blank -- 93.2% in Scotland (368 of 395). A blank therefore means "
+        "'not recorded', NOT 'merchant': mapping blank->merchant would label ~93% "
+        "of Scottish candidates as strong PPA counterparties on the basis of "
+        "missing data. Subsidy truth requires joining Ofgem's Renewables & CHP "
+        "Register (RO/FiT accreditation) and the LCCC CfD register by "
+        "station/operator name -- fuzzy matching deferred to Phase 3b alongside the "
+        "queue layer's token-set work. "
+        "Fixture tests/fixtures/uk/repd_sample.csv is 11 REAL rows (Ref IDs 3581, "
+        "1930, 4817, 7347, 7287, 2521, 1198, 15205, 6848, 1613, 14) chosen to cover "
+        "every parse branch, with the header copied byte-exact; the Perth-area "
+        "subset overlaps the RoS/SSEN fixtures so e2e tests can share one point. "
+        "Ref ID 14 (Chilton Energy Plant) was added beyond the original 10-row "
+        "selection because none of those 10 rows contain a non-ASCII byte -- its "
+        "planning-application-reference field carries a trailing cp1252 0xA0 "
+        "(non-breaking space), which is what the fixture's UTF-8-must-fail "
+        "regression test needs to actually exercise the encoding pin."
+    ),
+)
