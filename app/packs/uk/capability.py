@@ -34,8 +34,16 @@ def uk_capability() -> CapabilityRegistry:
                 "scheduled pre-Phase 4",
             ),
             "generation": LayerCapability(
-                available=False, confidence=Confidence.ABSENT,
-                licence="public", notes="Phase 3: REPD + registers",
+                available=True, confidence=Confidence.MEDIUM,
+                cadence="quarterly", licence="OGL v3.0",
+                notes="DESNZ REPD (all UK renewable/CHP projects >150kW). Capacity, "
+                "technology, status and location are well populated (>99% on "
+                "operational wind/solar). Subsidy regime is present for only ~9% of "
+                "operational wind/solar rows, so subsidy_regime and the "
+                "offtake_availability derived from it are ABSENT for most assets and "
+                "must never gate a power route; subsidy truth needs the Ofgem/LCCC "
+                "register join deferred to Phase 3b. curtailment_signal and "
+                "connection_point have no REPD source at all.",
             ),
             "fibre": LayerCapability(
                 available=False, confidence=Confidence.ABSENT,

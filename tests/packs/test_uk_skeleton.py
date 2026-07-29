@@ -22,11 +22,10 @@ def test_uk_capability_covers_all_layers():
 def test_uk_skeleton_layers_return_empty_not_error():
     pack = registry.load("UK")
     p = Point(385000, 801000)  # arbitrary BNG point
-    # land is no longer a skeleton layer (Task 4: queries a real DB) --
-    # its behavior is covered by tests/packs/test_uk_land_db.py (@pytest.mark.db).
-    # grid is no longer a skeleton layer (Task 9: queries a real DB) --
-    # its behavior is covered by tests/packs/test_uk_grid_db.py (@pytest.mark.db).
-    assert pack.generation(p, radius_m=10_000) == []
+    # land / grid / generation are no longer skeleton layers (Tasks 4, 9 and
+    # Phase 3 Task 4 respectively) -- they query a real DB and are covered by
+    # tests/packs/test_uk_land_db.py, test_uk_grid_db.py and
+    # test_uk_generation_db.py (all @pytest.mark.db).
     assert pack.fibre(p) == []
     assert pack.constraints(p) == []
 

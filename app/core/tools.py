@@ -10,7 +10,7 @@ from typing import Any
 from app.core import registry
 from app.core.engine.power_strategy import select_package
 from app.core.geo import lonlat_to_point
-from app.core.models import Owner, Parcel, PowerPackage, Sourced
+from app.core.models import GenerationAsset, Owner, Parcel, PowerPackage, Sourced
 
 
 def _sourced(s: Sourced) -> dict[str, Any]:
@@ -42,6 +42,19 @@ def _package(pkg: PowerPackage | None) -> dict[str, Any] | None:
     }
 
 
+def _generation_asset(a: GenerationAsset) -> dict[str, Any]:
+    return {
+        "id": a.id,
+        "technology": _sourced(a.technology),
+        "status": _sourced(a.status),
+        "capacity_mw": _sourced(a.capacity_mw),
+        "distance_m": _sourced(a.distance_m),
+        "subsidy_regime": _sourced(a.subsidy_regime),
+        "offtake_availability": _sourced(a.offtake_availability),
+        "curtailment_signal": _sourced(a.curtailment_signal),
+    }
+
+
 def power_options(country: str, lat: float, lon: float, target_mw: float) -> dict[str, Any]:
     """Grid nodes near a point + the cheapest firm power package, with provenance."""
     if target_mw <= 0:
@@ -55,6 +68,7 @@ def power_options(country: str, lat: float, lon: float, target_mw: float) -> dic
         "country": pack.meta.code,
         "target_mw": target_mw,
         "grid_capability": asdict(pack.capability.get("grid")),
+        "generation_capability": asdict(pack.capability.get("generation")),
         "nodes": [
             {
                 "id": n.id,
@@ -66,6 +80,7 @@ def power_options(country: str, lat: float, lon: float, target_mw: float) -> dic
             }
             for n in nodes
         ],
+        "generation": [_generation_asset(a) for a in generation],
         "package": _package(package),
     }
 
