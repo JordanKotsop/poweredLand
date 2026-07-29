@@ -97,7 +97,6 @@ def test_combine_confidence_takes_minimum():
     assert combine_confidence(Confidence.MEDIUM) is Confidence.MEDIUM
 
 
-CLOSE_KM = 2.0
 FAR_M = 12_000.0  # beyond the profile's 10km max_private_wire_m
 
 
@@ -129,7 +128,12 @@ def test_offshore_wind_is_excluded_despite_being_intermittent_and_in_range():
 
 
 def test_ineligible_technology_is_excluded():
-    asset = wind(200.0, distance_m=2_000.0, technology="biomass_waste")
+    """Must isolate the profile's eligibility gate. Bare "wind" is in core's
+    INTERMITTENT_TECHNOLOGIES (kept for back-compat) but NOT in the profile's
+    eligible_technologies, so eligibility is the only thing that can reject it.
+    A technology like biomass_waste would be rejected by the intermittency check
+    too, leaving the test unable to fail if the eligibility gate were deleted."""
+    asset = wind(200.0, distance_m=2_000.0, technology="wind")
     assert select_package([], [asset], PROFILE, 50.0) is None
 
 
@@ -140,9 +144,13 @@ def test_wire_length_is_priced_into_the_package():
 
 
 def test_nearer_asset_wins_on_wire_cost_alone():
-    near = wind(200.0, distance_m=1_000.0, id_="near")
+    """`far` is passed FIRST on purpose. select_package picks with min(), which
+    tie-breaks by insertion order, so listing `near` first would let this test
+    pass even with the wire-cost term deleted -- it must be the cost, not the
+    ordering, that selects the nearer asset."""
     far = wind(200.0, distance_m=9_000.0, id_="far")
-    pkg = select_package([], [near, far], PROFILE, 50.0)
+    near = wind(200.0, distance_m=1_000.0, id_="near")
+    pkg = select_package([], [far, near], PROFILE, 50.0)
     ppa = next(r for r in pkg.routes if r.kind == "ppa_private_wire")
     assert "near" in ppa.notes
 
