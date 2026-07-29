@@ -99,6 +99,11 @@ class GenerationAsset:
     curtailment_signal: Sourced[str]
     connection_point: Sourced[str]
     subsidy_regime: Sourced[str]  # pack-defined vocabulary, e.g. national subsidy scheme or "merchant"
+    # Distance from the queried point, computed by the pack. Mirrors
+    # GridNode.distance_m. Private-wire economics are dominated by wire length,
+    # so the engine gates and prices on this rather than treating every asset in
+    # the query radius as equally connectable.
+    distance_m: Sourced[float]
 
 
 @dataclass

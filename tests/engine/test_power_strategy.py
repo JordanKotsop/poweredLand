@@ -23,15 +23,21 @@ def node(headroom, conf=Confidence.MEDIUM, id_="n1"):
     )
 
 
-def wind(mw, status="operational", id_="g1"):
+def wind(mw, status="operational", id_="g1", distance_m=1_000.0, technology="wind"):
     def s(v):
         return Sourced(v, "repd", Confidence.MEDIUM)
     return GenerationAsset(
         id=id_, geometry=Point(0, 0),
         capacity_mw=Sourced(mw, "repd", Confidence.MEDIUM, unit="MW"),
-        technology=s("wind"), status=s(status), offtake_availability=s("unknown"),
-        curtailment_signal=s("unknown"), connection_point=s("unknown"),
-        subsidy_regime=s("merchant"),
+        technology=s(technology), status=s(status),
+        offtake_availability=Sourced.absent("repd"),
+        curtailment_signal=Sourced.absent("overlay deferred to Phase 3b"),
+        connection_point=Sourced.absent("repd"),
+        subsidy_regime=Sourced.absent("repd"),
+        distance_m=(
+            Sourced.absent("computed:postgis") if distance_m is None
+            else Sourced(distance_m, "computed:postgis", Confidence.HIGH, unit="m")
+        ),
     )
 
 
