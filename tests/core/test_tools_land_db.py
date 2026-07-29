@@ -90,6 +90,17 @@ def test_land_ownership_with_resolver_clusters_owners(seeded):
     assert set(resolved["members"]) == {"ALPHA LTD", "BETA LLP"}
     assert resolved["group_name"] == "ALPHA/BETA GROUP"
 
+    # Owner.resolved_group must be filled from the resolver's groups. Phase 2
+    # Task 6 promised this at the tool layer and Task 8 never delivered it, so
+    # resolved_group was ABSENT on every owner even when clustering succeeded.
+    by_name = {o["name"]["value"]: o for o in parcel["owners"]}
+    assert by_name["ALPHA LTD"]["resolved_group"]["value"] == "ALPHA/BETA GROUP"
+    assert by_name["ALPHA LTD"]["resolved_group"]["confidence"] == "high"
+    assert by_name["BETA LLP"]["resolved_group"]["value"] == "ALPHA/BETA GROUP"
+    # GAMMA PLC is in no returned group, so it stays honestly ABSENT.
+    assert by_name["GAMMA PLC"]["resolved_group"]["value"] is None
+    assert by_name["GAMMA PLC"]["resolved_group"]["confidence"] == "absent"
+
 
 @pytest.mark.db
 def test_land_ownership_without_resolver_returns_empty_groups(seeded):

@@ -82,3 +82,17 @@ def test_load_is_idempotent(seeded):
     with seeded.connect() as conn:
         count = conn.execute(text("SELECT count(*) FROM parcels")).scalar()
     assert count == 3
+
+
+@pytest.mark.db
+def test_multi_parcel_point_returns_deterministic_order(seeded):
+    """Two parcels covering the same point must come back in a stable order.
+    Without ORDER BY, Postgres may return either sequence, making
+    `parcels[0]` and the multi_parcel_point path non-reproducible."""
+    load_records(seeded, [
+        rec("ORD-B", 320_000, 720_000),
+        rec("ORD-A", 320_000, 720_000),  # identical geometry, id sorts first
+    ])
+    pack = registry.load("UK")
+    ids = [p.id for p in pack.land(Point(320_000, 720_000))]
+    assert ids == ["ORD-A", "ORD-B"]

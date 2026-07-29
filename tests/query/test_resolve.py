@@ -69,6 +69,19 @@ def test_bad_confidence_raises():
         fake(reply).resolve(["X LTD"])
 
 
+def test_absent_confidence_is_rejected():
+    """ABSENT means "no data". A group the model asserted into existence cannot
+    simultaneously have absent confidence -- per spec §11, ABSENT is reserved
+    for missing layers, not for low-quality assertions."""
+    reply = json.dumps({"groups": [{
+        "group_name": "ALPHA GROUP", "members": ["ALPHA LTD"],
+        "confidence": "absent", "rationale": "unsure",
+    }]})
+    resolver = EntityResolver(complete=lambda _: reply)
+    with pytest.raises(ResolutionError, match="ABSENT"):
+        resolver.resolve(["ALPHA LTD"])
+
+
 @pytest.mark.llm
 def test_live_resolution_clusters_obvious_spvs():
     if not os.environ.get("ANTHROPIC_API_KEY"):

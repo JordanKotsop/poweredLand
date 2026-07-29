@@ -29,7 +29,9 @@ def uk_capability() -> CapabilityRegistry:
             "queue": LayerCapability(
                 available=True, confidence=Confidence.MEDIUM,
                 cadence="per NESO publication", licence="public",
-                notes="NESO register; deterministic site-name match only until Phase 2 resolve",
+                notes="NESO register; deterministic site-name match only until the "
+                "queue-matching rework (token-set matching + SPEN GSP/BSP node identity), "
+                "scheduled pre-Phase 4",
             ),
             "generation": LayerCapability(
                 available=False, confidence=Confidence.ABSENT,

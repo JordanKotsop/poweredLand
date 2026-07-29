@@ -74,6 +74,9 @@ class ScoringProfile:
     rtb_durations_months: dict[str, tuple[float, float]]  # workstream -> (low, high)
     power_routes: dict[str, dict]  # route name -> viability/economics config
     financing: dict[str, object]  # currency, exit-value comp basis, ...
+    # Query radii per layer, in metres. Deliberately required (no default) so a
+    # new pack cannot silently inherit another country's search distances.
+    search_radii: dict[str, float]
 
 
 @runtime_checkable

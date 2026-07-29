@@ -1,7 +1,8 @@
 """Pin the architecture's most valuable invariant: app/core never statically
-imports app/packs. Country facts must only ever reach core through the pack
-contract (app.core.pack.CountryPack) via app.core.registry's dynamic
-import_module lookup -- never a static `from app.packs import ...`.
+imports app/packs, the Anthropic SDK, or app/query. Country facts must only ever
+reach core through the pack contract (app.core.pack.CountryPack) via
+app.core.registry's dynamic import_module lookup -- never a static
+`from app.packs import ...`; LLM access must stay behind an injected boundary.
 """
 from __future__ import annotations
 

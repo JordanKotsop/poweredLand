@@ -16,6 +16,7 @@ _QUERY = text(
                AS mapped_titles
     FROM parcels
     WHERE ST_Intersects(geom, ST_SetSRID(ST_MakePoint(:x, :y), 27700))
+    ORDER BY inspire_id
     """
 )
 

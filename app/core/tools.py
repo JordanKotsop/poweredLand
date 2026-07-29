@@ -3,7 +3,7 @@ country facts; everything is routed through the pack contract. The LLM never
 computes numbers — it calls these."""
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date
 from typing import Any
 
@@ -49,7 +49,7 @@ def power_options(country: str, lat: float, lon: float, target_mw: float) -> dic
     pack = registry.load(country)
     point = lonlat_to_point(lon, lat, pack.meta.working_crs)
     nodes = pack.grid(point)
-    generation = pack.generation(point, radius_m=10_000.0)  # [] until Phase 3
+    generation = pack.generation(point, radius_m=pack.scoring.search_radii["generation"])
     package = select_package(nodes, generation, pack.scoring, target_mw)
     return {
         "country": pack.meta.code,
@@ -101,6 +101,38 @@ def _parcel(p: Parcel, owners: list[Owner], groups: list[Any]) -> dict[str, Any]
     }
 
 
+def _fill_resolved_groups(owners: list[Owner], groups: list[Any]) -> list[Owner]:
+    """Stamp each owner with the resolved group containing its name.
+
+    `owners_for` cannot do this -- resolution happens at the tool layer with an
+    injected resolver -- so without this the field is permanently ABSENT. An
+    owner in no group keeps its ABSENT value rather than inventing a singleton;
+    confidence is the resolver's own, never upgraded.
+    """
+    by_member: dict[str, Any] = {}
+    for g in groups:
+        for member in g.members:
+            by_member[member] = g
+
+    filled: list[Owner] = []
+    for o in owners:
+        group = by_member.get(o.name.value) if o.name.value else None
+        if group is None:
+            filled.append(o)
+            continue
+        filled.append(
+            replace(
+                o,
+                resolved_group=Sourced(
+                    value=group.group_name,
+                    source="app.query.resolve entity resolution (LLM)",
+                    confidence=group.confidence,
+                ),
+            )
+        )
+    return filled
+
+
 def land_ownership(country: str, lat: float, lon: float, resolver: Any = None) -> dict[str, Any]:
     """Parcel(s) at a point + ownership, with beneficial-owner clustering when
     a `resolver` (duck-typed: `.resolve(names) -> [ResolvedGroup-like]`) is
@@ -116,7 +148,7 @@ def land_ownership(country: str, lat: float, lon: float, resolver: Any = None) -
         owners = pack.ownership(p)
         names = [o.name.value for o in owners if o.name.value]
         groups = resolver.resolve(names) if resolver is not None and names else []
-        parcel_dicts.append(_parcel(p, owners, groups))
+        parcel_dicts.append(_parcel(p, _fill_resolved_groups(owners, groups), groups))
 
     return {
         "country": pack.meta.code,
