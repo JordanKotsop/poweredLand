@@ -1290,7 +1290,10 @@ def test_provenance_and_distance_are_populated(seeded):
     assert asset.capacity_mw.value == pytest.approx(9.6)
     assert asset.capacity_mw.unit == "MW"
     assert asset.capacity_mw.confidence is Confidence.MEDIUM
-    assert asset.capacity_mw.as_of == date(2026, 1, 16) or asset.capacity_mw.as_of
+    # Per-row freshness from REPD's 'Record Last Updated', not the dataset vintage.
+    # Lochelbank's row was last touched 2011-06-06 -- assert the real value; an
+    # `x == date(...) or x` form would pass for any non-null date.
+    assert asset.capacity_mw.as_of == date(2011, 6, 6)
     assert asset.distance_m.value == pytest.approx(8_670, rel=0.05)
     assert asset.distance_m.confidence is Confidence.HIGH
 
