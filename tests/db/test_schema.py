@@ -5,7 +5,10 @@ from sqlalchemy import text
 @pytest.mark.db
 @pytest.mark.parametrize(
     "table",
-    ["grid_nodes", "connection_queue", "parcels", "ownership_records", "parcel_titles"],
+    [
+        "grid_nodes", "connection_queue", "parcels", "ownership_records",
+        "parcel_titles", "generation_assets",
+    ],
 )
 def test_required_tables_exist(db_engine, table):
     with db_engine.connect() as conn:

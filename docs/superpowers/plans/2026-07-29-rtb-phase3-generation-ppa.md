@@ -420,7 +420,7 @@ git commit -m "fix: clear Phase 0-2 correctness carries; add Phase 3 profile key
 
 **Interfaces:**
 - Produces: `app.packs.uk.sources.REPD_GENERATION: SourceRef` — Task 4's loader reads `.dataset` and `.retrieved`.
-- Produces: `tests/fixtures/uk/repd_sample.csv` — 10 rows, cp1252, header byte-exact. Tasks 3, 4 and 6 all read it.
+- Produces: `tests/fixtures/uk/repd_sample.csv` — cp1252, header byte-exact. Tasks 3, 4 and 6 all read it. **Landed as 11 rows, not 10:** Step 6's contingency fired because the original Ref-ID set was entirely ASCII, which would have made the cp1252 regression test vacuous. Ref ID `14` (Chilton Energy Plant, operational biomass, carries a `0xA0` byte) was added. One row (`1613`) is skipped for missing coordinates, so the fixture yields **10 parsed records**.
 
 - [ ] **Step 1: Download the source extract to a scratch path**
 
@@ -789,7 +789,8 @@ def test_real_fixture_parses_with_expected_shape():
     result = parse_repd_rows(fixture_rows(), SRC, AS_OF)
     assert result.skipped == 1  # Ref ID 1613 has no coordinates
     by_id = {r.id: r for r in result.records}
-    assert len(by_id) == 9
+    # Fixture is 11 rows; 1613 is skipped for missing coordinates, leaving 10.
+    assert len(by_id) == 10
 
     lochelbank = by_id["repd:3581"]
     assert lochelbank.technology == "onshore_wind"
@@ -1289,7 +1290,10 @@ def test_provenance_and_distance_are_populated(seeded):
     assert asset.capacity_mw.value == pytest.approx(9.6)
     assert asset.capacity_mw.unit == "MW"
     assert asset.capacity_mw.confidence is Confidence.MEDIUM
-    assert asset.capacity_mw.as_of == date(2026, 1, 16) or asset.capacity_mw.as_of
+    # Per-row freshness from REPD's 'Record Last Updated', not the dataset vintage.
+    # Lochelbank's row was last touched 2011-06-06 -- assert the real value; an
+    # `x == date(...) or x` form would pass for any non-null date.
+    assert asset.capacity_mw.as_of == date(2011, 6, 6)
     assert asset.distance_m.value == pytest.approx(8_670, rel=0.05)
     assert asset.distance_m.confidence is Confidence.HIGH
 
@@ -1657,7 +1661,6 @@ reshuffled export read as blank cells for every row."
 Append to `tests/engine/test_power_strategy.py`:
 
 ```python
-CLOSE_KM = 2.0
 FAR_M = 12_000.0  # beyond the profile's 10km max_private_wire_m
 
 
@@ -1689,7 +1692,12 @@ def test_offshore_wind_is_excluded_despite_being_intermittent_and_in_range():
 
 
 def test_ineligible_technology_is_excluded():
-    asset = wind(200.0, distance_m=2_000.0, technology="biomass_waste")
+    """Must isolate the profile's eligibility gate. Bare "wind" is in core's
+    INTERMITTENT_TECHNOLOGIES (kept for back-compat) but NOT in the profile's
+    eligible_technologies, so eligibility is the only thing that can reject it.
+    A technology like biomass_waste would be rejected by the intermittency check
+    too, leaving the test unable to fail if the eligibility gate were deleted."""
+    asset = wind(200.0, distance_m=2_000.0, technology="wind")
     assert select_package([], [asset], PROFILE, 50.0) is None
 
 
@@ -1700,9 +1708,13 @@ def test_wire_length_is_priced_into_the_package():
 
 
 def test_nearer_asset_wins_on_wire_cost_alone():
-    near = wind(200.0, distance_m=1_000.0, id_="near")
+    """`far` is passed FIRST on purpose. select_package picks with min(), which
+    tie-breaks by insertion order, so listing `near` first would let this test
+    pass even with the wire-cost term deleted -- it must be the cost, not the
+    ordering, that selects the nearer asset."""
     far = wind(200.0, distance_m=9_000.0, id_="far")
-    pkg = select_package([], [near, far], PROFILE, 50.0)
+    near = wind(200.0, distance_m=1_000.0, id_="near")
+    pkg = select_package([], [far, near], PROFILE, 50.0)
     ppa = next(r for r in pkg.routes if r.kind == "ppa_private_wire")
     assert "near" in ppa.notes
 
@@ -2121,6 +2133,21 @@ overlays) and Phase 3b added, gated to land before Phase 5."
 
 ---
 
+## Owner ruling during execution (2026-07-29) — generation result cap
+
+Task 6's review flagged the plan-mandated `limit=10` in `UKPack.generation` as
+load-bearing. Measured against the full 14,289-row extract (400-point sample): a median
+of **101** assets lie within the 20 km search radius (p90 207, max 272), a median of **33**
+lie within the 10 km wire gate alone (p90 71, max 125), and at **85%** of sampled points the
+largest eligible asset falls outside the nearest 10. The Perth fixture holds only 5 assets
+in radius, which is why no test caught it.
+
+Owner ruled: **profile-driven cap plus a truncation signal.** `ScoringProfile` gains a
+required `search_limits: dict[str, int]` (`{"generation": 500}`), `UKPack.generation`
+resolves its limit from it, and `power_options` emits `generation_truncated` when the cap
+is reached — so a cap can never truncate silently. This supersedes the `limit=10` in
+Task 6 Step 1.
+
 ## Verification Checklist
 
 Run before declaring the phase complete:
@@ -2152,3 +2179,49 @@ Copy into the Phase 3b / Phase 4 plan:
   `grid.py`, `land.py` and `repd.py`); shared `tests/packs/_seeds.py` fixture helper;
   stored-tenure branch test when leasehold data lands; name-in-two-groups enforcement;
   `owners_for` batching; resolution persistence; DB test row leakage across files.
+
+### Added by the final whole-branch review (2026-07-29)
+
+The execution ledger lives under git-ignored `.superpowers/`, so everything the final
+review ruled "safe to carry" is recorded here instead — this section is the durable record.
+
+**Must be resolved before Phase 5** (alongside Phase 3b's own pre-Phase-5 gate):
+
+- **`secured_firm_mw` is derived from nameplate capacity.** A 9.6 MW wind farm currently
+  "secures" 8 MW firm. Intermittent nameplate is not firm capacity even with BESS attached;
+  the credit pack cannot rest on this figure.
+
+**Carry into Phase 3b / Phase 4:**
+
+- **Design-vs-code divergence on `INTERMITTENT_TECHNOLOGIES`** (`power_strategy.py:104-115`).
+  The code uses it as a second *exclusion* gate; design §5.4 says it should govern whether
+  BESS firming is *attached*. So a firm-but-eligible technology is silently dropped rather
+  than given a firm private-wire route. Unreachable with the shipped profile (the two sets
+  overlap completely), and the comment now describes actual behaviour. Resolve by either
+  implementing conditional firming with a synthetic-profile test, or amending the design.
+  Concrete trigger: adding `biomass_waste` to `eligible_technologies` (Binn Eco Park is a
+  real operational example) would silently return no route.
+- **`power_routes[*]["firm"]` is read nowhere**, and `gas`/`smr` are advertised as viable
+  but never enumerated by the engine — so a gas-bridgeable site gets `package=None` and is
+  then vetoed by the `no_firm_power_route` gate.
+- **Money carries no currency.** Every `est_cost`/`est_total_cost` has `unit=None`. Read the
+  currency from `profile.financing["currency"]` rather than hardcoding it in core.
+- **MVA is compared against MW** and relabelled MW (`power_strategy.py:64`). This is the
+  known SSEN power-factor owner decision; the phase's own e2e seeds `headroom_unit="MVA"`.
+- **`UKPack.grid` still has a hardcoded `limit=5` and no truncation signal** — the same
+  defect the owner ruled on for generation. Apply `search_limits["grid"]` plus a
+  `grid_truncated` flag for consistency.
+- **Two test nits introduced by the final fix wave** (both cosmetic, parked with rulings):
+  the two SQL-seeded rows in `tests/packs/test_uk_generation_db.py` sit at an exact
+  distance tie (both √2·1000 m) and `generation.py`'s `_QUERY` has no `ORDER BY` tiebreaker,
+  so `test_load_is_idempotent`'s id-order comparison relies on PostgreSQL sort stability —
+  add `, id` to the `ORDER BY` or offset one row; and
+  `test_deferred_fields_are_absent_with_explanatory_source` (`limit=1`) now reads a
+  synthetic row rather than real REPD data, though its assertions are on
+  unconditionally-ABSENT fields so it still holds.
+- **Minors:** `Sourced.confidence` serialised as `str` where it is an enum; the e2e fixture
+  has no teardown; `_num` mangles scientific notation (unreachable — REPD cells are plain
+  decimals); `_STATUS_UNMAPPED`'s remaining untested paths; the T4 idempotency test never
+  exercises `ON CONFLICT … UPDATE`; no test at the exact `ST_DWithin` radius boundary;
+  `sources.py` notes say "4.72MB" where the report says "~4.95MB" (MiB vs decimal MB, both
+  correct, unit unlabelled); design doc §3.2 lists key names superseded by the owner ruling.

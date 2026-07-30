@@ -29,11 +29,23 @@ def uk_capability() -> CapabilityRegistry:
             "queue": LayerCapability(
                 available=True, confidence=Confidence.MEDIUM,
                 cadence="per NESO publication", licence="public",
-                notes="NESO register; deterministic site-name match only until Phase 2 resolve",
+                notes="NESO register; deterministic site-name match only until the "
+                "queue-matching rework (token-set matching + SPEN GSP/BSP node identity), "
+                "scheduled pre-Phase 4",
             ),
             "generation": LayerCapability(
-                available=False, confidence=Confidence.ABSENT,
-                licence="public", notes="Phase 3: REPD + registers",
+                available=True, confidence=Confidence.MEDIUM,
+                cadence="quarterly", licence="OGL v3.0",
+                notes="DESNZ REPD (all UK renewable/CHP projects >150kW). Location "
+                "(coordinates) is >99% populated on operational wind/solar (27 rows "
+                "UK-wide skipped for missing location); capacity, technology and "
+                "status fill rates are not separately measured. Subsidy regime is "
+                "present for only ~9% of "
+                "operational wind/solar rows, so subsidy_regime and the "
+                "offtake_availability derived from it are ABSENT for most assets and "
+                "must never gate a power route; subsidy truth needs the Ofgem/LCCC "
+                "register join deferred to Phase 3b. curtailment_signal and "
+                "connection_point have no REPD source at all.",
             ),
             "fibre": LayerCapability(
                 available=False, confidence=Confidence.ABSENT,

@@ -19,7 +19,12 @@ from app.core.models import (
 )
 from app.core.pack import ScoringProfile
 
-INTERMITTENT_TECHNOLOGIES = frozenset({"wind", "solar"})
+# Which technologies cannot deliver firm power alone. This is physics and is
+# therefore universal -- it decides whether a route needs a firming partner.
+# Which technologies may host a private wire is a separate, commercial and
+# country-specific question, answered by
+# profile.power_routes["ppa_private_wire"]["eligible_technologies"].
+INTERMITTENT_TECHNOLOGIES = frozenset({"onshore_wind", "offshore_wind", "solar", "wind"})
 
 _CONF_ORDER = {
     Confidence.ABSENT: 0,
@@ -85,15 +90,40 @@ def _firmed_generation_candidates(
     firm_cfg = _route_cfg(profile, "bess_firming")
     if gen_cfg is None or firm_cfg is None:
         return []
+
+    eligible = frozenset(gen_cfg["eligible_technologies"])
+    max_wire_m = gen_cfg["max_private_wire_m"]
+    cost_per_km = gen_cfg["cost_per_km_wire"]
+
     out: list[_Candidate] = []
     for a in assets:
         cap = a.capacity_mw
         tech = a.technology.value
-        if cap.is_absent or tech not in INTERMITTENT_TECHNOLOGIES:
+        if cap.is_absent or tech not in eligible:
+            continue
+        # NOTE: this is currently a second exclusion gate, not a firming
+        # switch. Only an intermittent technology can host a private wire
+        # today, so a firm-but-eligible technology (e.g. biomass, gas) is
+        # silently dropped here rather than given an unfirmed firm route.
+        # The approved design instead wants INTERMITTENT_TECHNOLOGIES to
+        # govern whether bess_firming is *attached* (conditional firming),
+        # with a firm eligible technology getting its own firm route without
+        # BESS. Implementing that is deferred to Phase 3b/4; the shipped
+        # profile's eligible_technologies and INTERMITTENT_TECHNOLOGIES
+        # currently overlap completely, so the gap is config-only reachable.
+        if tech not in INTERMITTENT_TECHNOLOGIES:
             continue
         if a.status.value != "operational" or cap.value < target_mw:
             continue
-        gen_cost = target_mw * gen_cfg["cost_per_mw"]
+        # Fail closed on an unknown distance: an asset we cannot locate cannot be
+        # shown as a reachable power route.
+        dist = a.distance_m
+        if dist.is_absent or dist.value > max_wire_m:
+            continue
+
+        distance_km = dist.value / 1000.0
+        wire_cost = distance_km * cost_per_km
+        gen_cost = target_mw * gen_cfg["cost_per_mw"] + wire_cost
         firm_cost = target_mw * firm_cfg["cost_per_mw"]
         routes = (
             PowerRoute(
@@ -101,7 +131,10 @@ def _firmed_generation_candidates(
                 firm=False,
                 capacity_mw=cap,
                 est_cost=Sourced(gen_cost, f"profile:ppa @ {a.id}", Confidence.LOW),
-                notes=f"{tech} PPA/private wire from {a.id}",
+                notes=(
+                    f"{tech} PPA/private wire from {a.id} "
+                    f"({distance_km:.1f} km run)"
+                ),
             ),
             PowerRoute(
                 kind="bess_firming",

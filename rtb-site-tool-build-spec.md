@@ -249,8 +249,11 @@ Each `SKILL.md` encodes procedure + output contract + the tool-call boundary, no
 **Phase 2 — Land + ownership.** UK `land.py` (INSPIRE/RoS ingest) + `ownership.py` + LLM entity resolution in `query/resolve.py`.
 *Accept:* a point resolves to parcel(s) with geometry/area/tenure; ownership resolves to a beneficial group with a confidence; multi-title parcels flagged.
 
-**Phase 3 — Generation / PPA + Scotland overlays.** `generation.py` (REPD + registers), `overlays/curtailment.py`, `overlays/aigz.py`; wire PPA route into `power_strategy.py`.
-*Accept:* nearby generation returned with subsidy regime + offtake signal; a curtailed-wind asset within private-wire range surfaces as a power route; AIGZ + discount flags populate.
+**Phase 3 — Generation / PPA.** `generation.py` (REPD); wire PPA route into `power_strategy.py`.
+*Accept:* a Scottish point returns nearby REPD generation with capacity/technology/status/distance, all provenance-tagged; subsidy regime present where REPD populates it and explicitly ABSENT — never "merchant" — where it does not; an operational onshore-wind asset within `max_private_wire_m` yields a `ppa_private_wire`+`bess_firming` package with distance-aware cost, selected when no cheaper firm grid route exists; out-of-range and offshore assets are surfaced as context but excluded from the package; `curtailment_signal`, `connection_point` and AIGZ flags remain ABSENT by design.
+
+**Phase 3b — Scotland overlays + subsidy truth.** `overlays/curtailment.py`, `overlays/aigz.py`, and the Ofgem Renewables & CHP Register + LCCC CfD join (shares the queue layer's fuzzy-matching work). Deferred from Phase 3 because neither overlay has an authoritative published boundary dataset. **Must land before Phase 5** — the April-2027 constraint-power discount feeds the exit case in the credit pack.
+*Accept:* a curtailed-wind asset within private-wire range surfaces with a real curtailment signal; AIGZ + discount flags populate; subsidy regime resolves for operational Scottish wind via the register join.
 
 **Phase 4 — Constraints + blockers + skills.** `constraints.py` (flood/water/planning/ecology), `blockers.py`, and the five `SKILL.md`s.
 *Accept:* constraints tier correctly into hard/conditional/watch; ecology seasonality produces a time-risk flag; meta-skill produces a sequenced blocker register for a test site.

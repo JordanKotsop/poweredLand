@@ -3,14 +3,14 @@ country facts; everything is routed through the pack contract. The LLM never
 computes numbers — it calls these."""
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date
 from typing import Any
 
 from app.core import registry
 from app.core.engine.power_strategy import select_package
 from app.core.geo import lonlat_to_point
-from app.core.models import Owner, Parcel, PowerPackage, Sourced
+from app.core.models import GenerationAsset, Owner, Parcel, PowerPackage, Sourced
 
 
 def _sourced(s: Sourced) -> dict[str, Any]:
@@ -42,19 +42,38 @@ def _package(pkg: PowerPackage | None) -> dict[str, Any] | None:
     }
 
 
+def _generation_asset(a: GenerationAsset) -> dict[str, Any]:
+    return {
+        "id": a.id,
+        "technology": _sourced(a.technology),
+        "status": _sourced(a.status),
+        "capacity_mw": _sourced(a.capacity_mw),
+        "distance_m": _sourced(a.distance_m),
+        "subsidy_regime": _sourced(a.subsidy_regime),
+        "offtake_availability": _sourced(a.offtake_availability),
+        "curtailment_signal": _sourced(a.curtailment_signal),
+        "connection_point": _sourced(a.connection_point),
+    }
+
+
 def power_options(country: str, lat: float, lon: float, target_mw: float) -> dict[str, Any]:
-    """Grid nodes near a point + the cheapest firm power package, with provenance."""
+    """Grid nodes and real REPD generation assets near a point, plus the
+    cheapest firm power package (grid, or PPA/private-wire + BESS firming),
+    all with provenance. `generation_truncated` signals when the generation
+    layer's result cap (`pack.scoring.search_limits["generation"]`) was
+    reached, so the caller knows the generation list may be incomplete."""
     if target_mw <= 0:
         raise ValueError("target_mw must be positive")
     pack = registry.load(country)
     point = lonlat_to_point(lon, lat, pack.meta.working_crs)
     nodes = pack.grid(point)
-    generation = pack.generation(point, radius_m=10_000.0)  # [] until Phase 3
+    generation = pack.generation(point, radius_m=pack.scoring.search_radii["generation"])
     package = select_package(nodes, generation, pack.scoring, target_mw)
     return {
         "country": pack.meta.code,
         "target_mw": target_mw,
         "grid_capability": asdict(pack.capability.get("grid")),
+        "generation_capability": asdict(pack.capability.get("generation")),
         "nodes": [
             {
                 "id": n.id,
@@ -66,6 +85,10 @@ def power_options(country: str, lat: float, lon: float, target_mw: float) -> dic
             }
             for n in nodes
         ],
+        "generation": [_generation_asset(a) for a in generation],
+        # Never let a cap truncate silently: if the layer returned exactly its cap,
+        # the caller must know the list may be incomplete.
+        "generation_truncated": len(generation) >= pack.scoring.search_limits["generation"],
         "package": _package(package),
     }
 
@@ -101,6 +124,38 @@ def _parcel(p: Parcel, owners: list[Owner], groups: list[Any]) -> dict[str, Any]
     }
 
 
+def _fill_resolved_groups(owners: list[Owner], groups: list[Any]) -> list[Owner]:
+    """Stamp each owner with the resolved group containing its name.
+
+    `owners_for` cannot do this -- resolution happens at the tool layer with an
+    injected resolver -- so without this the field is permanently ABSENT. An
+    owner in no group keeps its ABSENT value rather than inventing a singleton;
+    confidence is the resolver's own, never upgraded.
+    """
+    by_member: dict[str, Any] = {}
+    for g in groups:
+        for member in g.members:
+            by_member[member] = g
+
+    filled: list[Owner] = []
+    for o in owners:
+        group = by_member.get(o.name.value) if o.name.value else None
+        if group is None:
+            filled.append(o)
+            continue
+        filled.append(
+            replace(
+                o,
+                resolved_group=Sourced(
+                    value=group.group_name,
+                    source="app.query.resolve entity resolution (LLM)",
+                    confidence=group.confidence,
+                ),
+            )
+        )
+    return filled
+
+
 def land_ownership(country: str, lat: float, lon: float, resolver: Any = None) -> dict[str, Any]:
     """Parcel(s) at a point + ownership, with beneficial-owner clustering when
     a `resolver` (duck-typed: `.resolve(names) -> [ResolvedGroup-like]`) is
@@ -116,7 +171,7 @@ def land_ownership(country: str, lat: float, lon: float, resolver: Any = None) -
         owners = pack.ownership(p)
         names = [o.name.value for o in owners if o.name.value]
         groups = resolver.resolve(names) if resolver is not None and names else []
-        parcel_dicts.append(_parcel(p, owners, groups))
+        parcel_dicts.append(_parcel(p, _fill_resolved_groups(owners, groups), groups))
 
     return {
         "country": pack.meta.code,

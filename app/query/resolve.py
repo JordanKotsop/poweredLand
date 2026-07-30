@@ -8,6 +8,16 @@ names that isn't in the input is dropped as a hallucination; any input name
 the model omits becomes a `Confidence.LOW` singleton group. The Anthropic SDK
 is imported only inside `EntityResolver.from_env()` — the rest of this module
 (and every unit test) depends only on the injected `complete` callable.
+
+Prompt-injection posture: proprietor names come from CCOD/OCOD, a registry
+third parties can write into (a company can be named to read as an
+instruction). Those names are interpolated into PROMPT_TEMPLATE, so the
+model's reply must never be trusted as authority. Containment is structural
+rather than filter-based: the reply may only yield strings that already
+appear case-exact in the caller-supplied `names`, plus one of four
+`Confidence` values, and it can never emit a number. A hostile name can
+therefore mis-cluster a group, but cannot introduce an entity, a figure, or
+an instruction into any downstream output.
 """
 from __future__ import annotations
 
@@ -129,10 +139,18 @@ class EntityResolver:
             if not isinstance(members_raw, list):
                 raise ResolutionError("'members' must be a list")
 
+            # `Confidence(x)` raises ValueError for every bad input, including
+            # unhashable ones (Python's EnumMeta converts the internal TypeError),
+            # so a TypeError arm here would be dead code.
             try:
                 confidence = Confidence(confidence_raw)
-            except (ValueError, TypeError) as exc:
+            except ValueError as exc:
                 raise ResolutionError(f"unknown confidence value: {confidence_raw!r}") from exc
+            if confidence is Confidence.ABSENT:
+                raise ResolutionError(
+                    "resolver may not report ABSENT confidence for a group: ABSENT is "
+                    "reserved for missing data, not for a low-confidence assertion"
+                )
 
             # Hallucinated members (not in the caller-supplied names, case-exact) are
             # dropped rather than trusted, as are non-string entries (e.g. a nested
