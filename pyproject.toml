@@ -16,7 +16,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.4"]
+# ruff is pinned exactly, not floored. A floor lets CI resolve a newer ruff
+# than the one developers have installed, so `ruff check .` can pass locally
+# and fail in CI on rules nobody opted into. Bump this deliberately, with the
+# resulting fixes in the same commit.
+dev = ["pytest>=8", "ruff==0.15.22"]
 
 [build-system]
 requires = ["hatchling"]
@@ -35,6 +39,17 @@ addopts = "-m 'not db and not llm'"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+
+[tool.ruff.lint]
+# Selected explicitly rather than inherited. Ruff's implicit default set has
+# changed between releases, so relying on it makes the lint contract a function
+# of whichever version happens to be installed. These four are ruff's
+# historical defaults and the set this codebase was written against:
+#   E4 imports, E7 statements, E9 syntax/IO errors, F pyflakes.
+# Adopting further rule families (I import sorting, UP pyupgrade, DTZ timezone
+# awareness) is worthwhile but requires fixing ~32 existing violations across
+# app/ and tests/ -- deliberately a separate change, not a silent version bump.
+select = ["E4", "E7", "E9", "F"]
 
 [tool.ruff.lint.per-file-ignores]
 # alembic's revision template imports sqlalchemy as sa unconditionally;
